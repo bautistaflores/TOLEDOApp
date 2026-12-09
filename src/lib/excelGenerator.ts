@@ -1,0 +1,157 @@
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
+import type { PedidoItem, Almacen } from '../types';
+
+export interface DatosExcel {
+  codigo_id?: string | null;
+  reserva: string;
+  responsable_nombre: string;
+  almacen: Almacen;
+  contratista: string;
+  fecha_pedido: string; // YYYY-MM-DD
+  items: PedidoItem[];
+}
+
+function formatearFechaAR(fechaISO: string): string {
+  // Evita desfases de zona horaria al parsear YYYY-MM-DD
+  const [anio, mes, dia] = fechaISO.split('-');
+  if (!anio || !mes || !dia) return fechaISO;
+  return `${Number(dia)}/${Number(mes)}/${anio}`;
+}
+
+export async function generarExcelTransferencia(pedido: DatosExcel) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Transferencia');
+
+  sheet.columns = [
+    { width: 36 }, // A: Labels / Matrícula
+    { width: 54 }, // B: Descripción
+    { width: 10 }, // C: U.M.
+    { width: 18 }, // D: Cantidad / Espacio para logo
+  ];
+
+  const grisFill: ExcelJS.Fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFBFBFBF' },
+  };
+
+  const bordeFino: Partial<ExcelJS.Borders> = {
+    top: { style: 'thin' },
+    left: { style: 'thin' },
+    bottom: { style: 'thin' },
+    right: { style: 'thin' },
+  };
+
+  // Fila 1: Título (A1:C1) + Espacio reservado para logo (D1)
+  sheet.mergeCells('A1:C1');
+  const titulo = sheet.getCell('A1');
+  titulo.value = 'PEDIDO DE TRANSFERENCIA DE MATERIALES PARA CONTRATISTAS';
+  titulo.font = { name: 'Arial', size: 12, bold: true };
+  titulo.alignment = { vertical: 'middle', horizontal: 'center' };
+  titulo.fill = grisFill;
+  ['A1', 'B1', 'C1', 'D1'].forEach((ref) => {
+    sheet.getCell(ref).border = bordeFino;
+  });
+  sheet.getRow(1).height = 44;
+
+  /* Para agregar el logo más adelante:
+  const res = await fetch('/logo.png');
+  const arrayBuffer = await res.arrayBuffer();
+  const logoId = workbook.addImage({ buffer: arrayBuffer, extension: 'png' });
+  sheet.addImage(logoId, 'D1:D1');
+  */
+
+  // Filas 2 a 6: Cabecera
+  const fechaFormateada = formatearFechaAR(pedido.fecha_pedido);
+  const metadata: [string, string][] = [
+    ['Sector solicitante - Reserva :', pedido.reserva],
+    ['Pedido por (responsable del sector):', pedido.responsable_nombre],
+    ['Almacén de Origen (central / rural)', pedido.almacen],
+    ['Contratista:', pedido.contratista],
+    ['Fecha del pedido:', fechaFormateada],
+  ];
+
+  metadata.forEach(([label, valor], idx) => {
+    const rowNum = idx + 2;
+    const cellLabel = sheet.getCell(`A${rowNum}`);
+    cellLabel.value = label;
+    cellLabel.font = { name: 'Arial', size: 11 };
+    cellLabel.fill = grisFill;
+    cellLabel.alignment = { vertical: 'middle', horizontal: 'left' };
+    cellLabel.border = bordeFino;
+
+    sheet.mergeCells(`B${rowNum}:D${rowNum}`);
+    const cellValor = sheet.getCell(`B${rowNum}`);
+    cellValor.value = valor;
+    cellValor.font = { name: 'Arial', size: 11 };
+    cellValor.alignment = { vertical: 'middle', horizontal: 'left' };
+
+    ['B', 'C', 'D'].forEach((col) => {
+      sheet.getCell(`${col}${rowNum}`).border = bordeFino;
+    });
+    sheet.getRow(rowNum).height = 22;
+  });
+
+  // Fila 7: ID (en blanco si es PENDIENTE, o completo si ya tiene codigo_id)
+  sheet.mergeCells('A7:D7');
+  const cellId = sheet.getCell('A7');
+  cellId.value = pedido.codigo_id ? `ID:${pedido.codigo_id}` : 'ID:                ';
+  cellId.font = { name: 'Arial', size: 18, bold: true, underline: true };
+  cellId.alignment = { vertical: 'middle', horizontal: 'center' };
+  sheet.getRow(7).height = 32;
+
+  // Fila 8: Subtítulo
+  sheet.mergeCells('A8:D8');
+  const subtitulo = sheet.getCell('A8');
+  subtitulo.value = 'DETALLE DE LOS MATERIALES SOLICITADOS PARA TRANSFERIR';
+  subtitulo.font = { name: 'Arial', size: 11, bold: true };
+  subtitulo.alignment = { vertical: 'middle', horizontal: 'center' };
+  subtitulo.fill = grisFill;
+  ['A', 'B', 'C', 'D'].forEach((col) => {
+    sheet.getCell(`${col}8`).border = bordeFino;
+  });
+  sheet.getRow(8).height = 24;
+
+  // Fila 9: Encabezados de tabla
+  const headers = ['MATRICULA', 'DESCRIPCION', 'U.M.', 'CANTIDAD'];
+  const headerRow = sheet.getRow(9);
+  headerRow.height = 24;
+  headers.forEach((texto, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = texto;
+    cell.font = { name: 'Arial', size: 11, bold: true };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = bordeFino;
+    if (i === 1 || i === 2) cell.fill = grisFill;
+  });
+
+  // Filas 10+: Materiales (mínimo 3 filas para mantener estética)
+  const totalFilas = Math.max(pedido.items.length, 3);
+  for (let i = 0; i < totalFilas; i++) {
+    const item = pedido.items[i];
+    const row = sheet.getRow(10 + i);
+    row.height = 21;
+
+    const valores = item
+      ? [item.matricula, item.descripcion, item.um, item.cantidad]
+      : ['', '', '', ''];
+
+    valores.forEach((val, colIdx) => {
+      const cell = row.getCell(colIdx + 1);
+      cell.value = val;
+      cell.font = { name: 'Arial', size: 10, bold: colIdx === 3 };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = bordeFino;
+      if (colIdx === 1 || colIdx === 2) cell.fill = grisFill;
+    });
+  }
+
+  // Descarga
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const sufijoId = pedido.codigo_id ? `_ID-${pedido.codigo_id}` : '_SIN-ID';
+  saveAs(blob, `Pedido_${pedido.reserva}_${pedido.fecha_pedido}${sufijoId}.xlsx`);
+}
