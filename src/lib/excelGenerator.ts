@@ -13,10 +13,27 @@ export interface DatosExcel {
 }
 
 function formatearFechaAR(fechaISO: string): string {
-  // Evita desfases de zona horaria al parsear YYYY-MM-DD
   const [anio, mes, dia] = fechaISO.split('-');
   if (!anio || !mes || !dia) return fechaISO;
   return `${Number(dia)}/${Number(mes)}/${anio}`;
+}
+
+async function cargarImagenBase64(ruta: string): Promise<string | null> {
+  try {
+    const res = await fetch(ruta);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (err) {
+    console.warn('No se pudo cargar el logo:', err);
+    return null;
+  }
 }
 
 export async function generarExcelTransferencia(pedido: DatosExcel) {
@@ -27,7 +44,7 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     { width: 36 }, // A: Labels / Matrícula
     { width: 54 }, // B: Descripción
     { width: 10 }, // C: U.M.
-    { width: 18 }, // D: Cantidad / Espacio para logo
+    { width: 18 }, // D: Cantidad / Logo
   ];
 
   const grisFill: ExcelJS.Fill = {
@@ -43,7 +60,7 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     right: { style: 'thin' },
   };
 
-  // Fila 1: Título (A1:C1) + Espacio reservado para logo (D1)
+  // Fila 1: Título (A1:C1) + Logo (D1)
   sheet.mergeCells('A1:C1');
   const titulo = sheet.getCell('A1');
   titulo.value = 'PEDIDO DE TRANSFERENCIA DE MATERIALES PARA CONTRATISTAS';
@@ -55,12 +72,15 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   });
   sheet.getRow(1).height = 44;
 
-  /* Para agregar el logo más adelante:
-  const res = await fetch('/logo.png');
-  const arrayBuffer = await res.arrayBuffer();
-  const logoId = workbook.addImage({ buffer: arrayBuffer, extension: 'png' });
-  sheet.addImage(logoId, 'D1:D1');
-  */
+  // Insertar logo en D1
+  const logoBase64 = await cargarImagenBase64('/logo.jpg');
+  if (logoBase64) {
+    const logoId = workbook.addImage({
+      base64: logoBase64,
+      extension: 'jpeg',
+    });
+    sheet.addImage(logoId, 'D1:D1');
+  }
 
   // Filas 2 a 6: Cabecera
   const fechaFormateada = formatearFechaAR(pedido.fecha_pedido);
