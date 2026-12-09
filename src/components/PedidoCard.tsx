@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import type { Pedido } from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
+import { ConfirmModal } from './ConfirmModal';
 
 interface Props {
   pedido: Pedido;
@@ -22,16 +23,34 @@ interface Props {
 export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   const [codigoIdInput, setCodigoIdInput] = useState(pedido.codigo_id ?? '');
   const [procesando, setProcesando] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   async function handleAsignarId() {
-    if (!codigoIdInput.trim()) {
+    const codigoLimpio = codigoIdInput.trim();
+    if (!codigoLimpio) {
       toast.error('Ingresá el número de ID');
       return;
     }
     setProcesando(true);
     try {
-      await pedidosService.asignarId(pedido.id, codigoIdInput, userId);
-      toast.success(`ID ${codigoIdInput.trim()} asignado → pasó a Disponibles`);
+      await pedidosService.asignarId(pedido.id, codigoLimpio, userId);
+      toast.success(`ID ${codigoLimpio} asignado → pasó a Disponibles`, {
+        duration: 10000,
+        action: {
+          label: 'Descargar Excel con ID',
+          onClick: () => {
+            generarExcelTransferencia({
+              codigo_id: codigoLimpio,
+              reserva: pedido.reserva,
+              responsable_nombre: pedido.responsable_nombre,
+              almacen: pedido.almacen,
+              contratista: pedido.contratista,
+              fecha_pedido: pedido.fecha_pedido,
+              items: pedido.pedido_items,
+            });
+          },
+        },
+      });
       onUpdated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error al asignar ID');
@@ -69,10 +88,10 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   }
 
   async function handleEliminar() {
-    if (!window.confirm('¿Eliminar este pedido pendiente?')) return;
     setProcesando(true);
     try {
       await pedidosService.eliminar(pedido.id);
+      setConfirmDeleteOpen(false);
       toast.success('Pedido eliminado');
       onUpdated();
     } catch (err) {
@@ -157,7 +176,7 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
           className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
-          Excel
+          {pedido.codigo_id ? 'Excel (con ID)' : 'Excel'}
         </button>
       </div>
 
@@ -206,7 +225,7 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
             </div>
 
             <button
-              onClick={handleEliminar}
+              onClick={() => setConfirmDeleteOpen(true)}
               disabled={procesando}
               className="text-xs text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer"
             >
@@ -246,6 +265,15 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        titulo="Eliminar pedido pendiente"
+        mensaje={`¿Seguro que querés eliminar el pedido de ${pedido.responsable_nombre} (Reserva ${pedido.reserva})?`}
+        loading={procesando}
+        onConfirm={handleEliminar}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 }
