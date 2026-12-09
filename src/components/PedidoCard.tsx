@@ -171,13 +171,25 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
           </div>
         </div>
 
-        <button
-          onClick={handleDescargarExcel}
-          className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          {pedido.codigo_id ? 'Excel (con ID)' : 'Excel'}
-        </button>
+        {/* Botones superiores: Excel + Eliminar siempre disponible */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={handleDescargarExcel}
+            className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {pedido.codigo_id ? 'Excel (con ID)' : 'Excel'}
+          </button>
+
+          <button
+            onClick={() => setConfirmDeleteOpen(true)}
+            disabled={procesando}
+            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+            title="Eliminar pedido"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Lista compacta de materiales */}
@@ -203,36 +215,25 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
       {/* Acciones según estado */}
       <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
         {pedido.estado === 'PENDIENTE' && (
-          <>
-            <div className="flex items-center gap-2 flex-1 max-w-sm">
-              <div className="relative flex-1">
-                <Hash className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  value={codigoIdInput}
-                  onChange={(e) => setCodigoIdInput(e.target.value)}
-                  placeholder="Ej: 0029779"
-                  className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-                />
-              </div>
-              <button
-                onClick={handleAsignarId}
-                disabled={procesando}
-                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition cursor-pointer"
-              >
-                Asignar ID
-              </button>
+          <div className="flex items-center gap-2 flex-1 max-w-sm">
+            <div className="relative flex-1">
+              <Hash className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+              <input
+                type="text"
+                value={codigoIdInput}
+                onChange={(e) => setCodigoIdInput(e.target.value)}
+                placeholder="Ej: 0029779"
+                className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
             </div>
-
             <button
-              onClick={() => setConfirmDeleteOpen(true)}
+              onClick={handleAsignarId}
               disabled={procesando}
-              className="text-xs text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              Eliminar
+              Asignar ID
             </button>
-          </>
+          </div>
         )}
 
         {pedido.estado === 'DISPONIBLE' && (
@@ -268,8 +269,10 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
 
       <ConfirmModal
         open={confirmDeleteOpen}
-        titulo="Eliminar pedido pendiente"
-        mensaje={`¿Seguro que querés eliminar el pedido de ${pedido.responsable_nombre} (Reserva ${pedido.reserva})?`}
+        titulo="Eliminar pedido"
+        mensaje={`¿Seguro que querés eliminar el pedido ${
+          pedido.codigo_id ? `ID ${pedido.codigo_id}` : `de ${pedido.responsable_nombre}`
+        } (Reserva ${pedido.reserva})? Esta acción no se puede deshacer.`}
         loading={procesando}
         onConfirm={handleEliminar}
         onCancel={() => setConfirmDeleteOpen(false)}
