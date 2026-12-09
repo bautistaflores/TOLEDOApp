@@ -33,7 +33,29 @@ export const catalogosService = {
     return data;
   },
 
-  async crearMaterial(matricula: string, descripcion: string, um: string): Promise<MaterialCatalogo> {
+  async actualizarResponsable(
+    id: number,
+    nombre: string,
+    reserva_default: string
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('responsables')
+      .update({ nombre: nombre.trim(), reserva_default: reserva_default.trim() })
+      .eq('id', id);
+
+    if (error) throw error;
+  },
+
+  async eliminarResponsable(id: number): Promise<void> {
+    const { error } = await supabase.from('responsables').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  async crearMaterial(
+    matricula: string,
+    descripcion: string,
+    um: string
+  ): Promise<MaterialCatalogo> {
     const { data, error } = await supabase
       .from('materiales')
       .insert({
@@ -46,5 +68,28 @@ export const catalogosService = {
 
     if (error) throw error;
     return data;
+  },
+
+  async actualizarMaterial(
+    id: number,
+    matricula: string,
+    descripcion: string,
+    um: string
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('materiales')
+      .update({
+        matricula: matricula.trim(),
+        descripcion: descripcion.trim().toUpperCase(),
+        um: um.trim().toUpperCase(),
+      })
+      .eq('id', id);
+
+    if (error) throw error;
+  },
+
+  async eliminarMaterial(id: number): Promise<void> {
+    const { error } = await supabase.from('materiales').delete().eq('id', id);
+    if (error) throw error;
   },
 };

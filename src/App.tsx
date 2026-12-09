@@ -6,9 +6,9 @@ import { usePedidos } from './hooks/usePedidos';
 import { Login } from './components/Login';
 import { NuevoPedidoForm } from './components/NuevoPedidoForm';
 import { PedidoCard } from './components/PedidoCard';
-import { CatalogoModal } from './components/CatalogoModal';
+import { CatalogoView } from './components/CatalogoView';
 
-type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO';
+type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
 
 export default function App() {
   const { user, perfil, loading: authLoading, signOut } = useAuth();
@@ -23,7 +23,6 @@ export default function App() {
 
   const [tab, setTab] = useState<Tab>('DISPONIBLE');
   const [busqueda, setBusqueda] = useState('');
-  const [catalogoOpen, setCatalogoOpen] = useState(false);
 
   if (authLoading) {
     return (
@@ -72,32 +71,29 @@ export default function App() {
     <div className="min-h-screen bg-slate-100">
       <Toaster position="top-right" richColors />
 
-      {/* Navbar */}
+      {/* Navbar limpia */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <h1 className="font-bold text-slate-900">TOLEDO App</h1>
+            <button
+              onClick={() => setTab('DISPONIBLE')}
+              className="font-bold text-slate-900 cursor-pointer"
+            >
+              TOLEDO App
+            </button>
             <span className="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               En vivo
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setCatalogoOpen(true)}
-              className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 cursor-pointer"
-            >
-              <Database className="w-3.5 h-3.5" />
-              Catálogo
-            </button>
-
-            <span className="text-xs text-slate-600 hidden sm:inline">
+            <span className="text-xs font-medium text-slate-600 hidden sm:inline">
               {perfil?.nombre ?? user.email}
             </span>
 
             <button
               onClick={signOut}
-              className="p-1.5 text-slate-500 hover:text-red-600 cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-red-600 transition cursor-pointer"
               title="Cerrar sesión"
             >
               <LogOut className="w-4 h-4" />
@@ -107,9 +103,9 @@ export default function App() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-6 space-y-5">
-        {/* Pestañas */}
+        {/* Barra de navegación (izquierda) + Acción principal (derecha) */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex bg-white p-1 rounded-xl border border-slate-200 gap-1">
+          <div className="flex flex-wrap items-center bg-white p-1 rounded-xl border border-slate-200 gap-1">
             <button
               onClick={() => setTab('PENDIENTE')}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg transition cursor-pointer ${
@@ -120,6 +116,7 @@ export default function App() {
             >
               Pendientes ({pendientes.length})
             </button>
+
             <button
               onClick={() => setTab('DISPONIBLE')}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg transition cursor-pointer ${
@@ -130,6 +127,7 @@ export default function App() {
             >
               Disponibles ({disponibles.length})
             </button>
+
             <button
               onClick={() => setTab('RETIRADO')}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg transition cursor-pointer ${
@@ -140,13 +138,27 @@ export default function App() {
             >
               Retirados ({retirados.length})
             </button>
+
+            <div className="w-px h-5 bg-slate-200 mx-1 hidden sm:block" />
+
+            <button
+              onClick={() => setTab('CATALOGO')}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer ${
+                tab === 'CATALOGO'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Database className="w-4 h-4" />
+              Catálogo
+            </button>
           </div>
 
           <button
             onClick={() => setTab('NUEVO')}
-            className={`px-4 py-2 text-sm font-semibold rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+            className={`px-4 py-2 text-sm font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition cursor-pointer ${
               tab === 'NUEVO'
-                ? 'bg-emerald-700 text-white'
+                ? 'bg-emerald-700 text-white ring-2 ring-emerald-700/30'
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
             }`}
           >
@@ -165,6 +177,12 @@ export default function App() {
               recargarPedidos();
               setTab('PENDIENTE');
             }}
+          />
+        ) : tab === 'CATALOGO' ? (
+          <CatalogoView
+            materiales={materiales}
+            responsables={responsables}
+            onSaved={recargarCatalogos}
           />
         ) : (
           <div className="space-y-4">
@@ -202,13 +220,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      {catalogoOpen && (
-        <CatalogoModal
-          onClose={() => setCatalogoOpen(false)}
-          onSaved={recargarCatalogos}
-        />
-      )}
     </div>
   );
 }
