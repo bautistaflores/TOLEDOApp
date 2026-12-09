@@ -93,12 +93,21 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     sheet.getRow(rowNum).height = 22;
   });
 
-  // Fila 7: ID (en blanco si es PENDIENTE, o completo si ya tiene codigo_id)
+  // Fila 7: En blanco si es PENDIENTE, o "ID:XXXXXXX" si ya tiene codigo_id
   sheet.mergeCells('A7:D7');
   const cellId = sheet.getCell('A7');
-  cellId.value = pedido.codigo_id ? `ID:${pedido.codigo_id}` : 'ID:                ';
-  cellId.font = { name: 'Arial', size: 18, bold: true, underline: true };
+  const tieneId = Boolean(pedido.codigo_id);
+  cellId.value = tieneId ? `ID:${pedido.codigo_id}` : '';
+  cellId.font = {
+    name: 'Arial',
+    size: 18,
+    bold: true,
+    underline: tieneId,
+  };
   cellId.alignment = { vertical: 'middle', horizontal: 'center' };
+  ['A', 'B', 'C', 'D'].forEach((col) => {
+    sheet.getCell(`${col}7`).border = bordeFino;
+  });
   sheet.getRow(7).height = 32;
 
   // Fila 8: Subtítulo
