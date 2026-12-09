@@ -1,0 +1,251 @@
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  RotateCcw,
+  Trash2,
+  Hash,
+  User,
+  Calendar,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import type { Pedido } from '../types';
+import { pedidosService } from '../services/pedidosService';
+import { generarExcelTransferencia } from '../lib/excelGenerator';
+
+interface Props {
+  pedido: Pedido;
+  userId: string;
+  onUpdated: () => void;
+}
+
+export function PedidoCard({ pedido, userId, onUpdated }: Props) {
+  const [codigoIdInput, setCodigoIdInput] = useState(pedido.codigo_id ?? '');
+  const [procesando, setProcesando] = useState(false);
+
+  async function handleAsignarId() {
+    if (!codigoIdInput.trim()) {
+      toast.error('Ingresá el número de ID');
+      return;
+    }
+    setProcesando(true);
+    try {
+      await pedidosService.asignarId(pedido.id, codigoIdInput, userId);
+      toast.success(`ID ${codigoIdInput.trim()} asignado → pasó a Disponibles`);
+      onUpdated();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Error al asignar ID');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function handleMarcarRetirado() {
+    setProcesando(true);
+    try {
+      await pedidosService.marcarRetirado(pedido.id, userId);
+      toast.success(`Pedido ID ${pedido.codigo_id} marcado como Retirado`);
+      onUpdated();
+    } catch (err) {
+      console.error(err);
+      toast.error('Error al actualizar estado');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function handleVolverDisponible() {
+    setProcesando(true);
+    try {
+      await pedidosService.volverADisponible(pedido.id, userId);
+      toast.success('Pedido devuelto a Disponibles');
+      onUpdated();
+    } catch (err) {
+      console.error(err);
+      toast.error('Error al revertir estado');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function handleEliminar() {
+    if (!window.confirm('¿Eliminar este pedido pendiente?')) return;
+    setProcesando(true);
+    try {
+      await pedidosService.eliminar(pedido.id);
+      toast.success('Pedido eliminado');
+      onUpdated();
+    } catch (err) {
+      console.error(err);
+      toast.error('Error al eliminar');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function handleDescargarExcel() {
+    await generarExcelTransferencia({
+      codigo_id: pedido.codigo_id,
+      reserva: pedido.reserva,
+      responsable_nombre: pedido.responsable_nombre,
+      almacen: pedido.almacen,
+      contratista: pedido.contratista,
+      fecha_pedido: pedido.fecha_pedido,
+      items: pedido.pedido_items,
+    });
+  }
+
+  const badgeColors = {
+    PENDIENTE: 'bg-amber-100 text-amber-800 border-amber-200',
+    DISPONIBLE: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    RETIRADO: 'bg-slate-200 text-slate-600 border-slate-300',
+  };
+
+  return (
+    <div
+      className={`bg-white rounded-xl border p-5 shadow-sm space-y-4 ${
+        pedido.estado === 'RETIRADO' ? 'border-slate-200 opacity-80' : 'border-slate-200'
+      }`}
+    >
+      {/* Cabecera */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                badgeColors[pedido.estado]
+              }`}
+            >
+              {pedido.estado}
+            </span>
+            {pedido.codigo_id ? (
+              <span className="text-base font-bold text-slate-900 font-mono">
+                ID: {pedido.codigo_id}
+              </span>
+            ) : (
+              <span className="text-sm font-medium text-amber-700">
+                Sin ID asignado
+              </span>
+            )}
+          </div>
+
+          <p className="text-sm text-slate-700">
+            <strong>{pedido.responsable_nombre}</strong> · Reserva{' '}
+            <span className="font-mono font-semibold">{pedido.reserva}</span> ·
+            Almacén <span className="capitalize">{pedido.almacen}</span>
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span className="flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5" />
+              Fecha pedido: {pedido.fecha_pedido.split('-').reverse().join('/')}
+            </span>
+            <span className="flex items-center gap-1">
+              <User className="w-3.5 h-3.5" />
+              Creado por: {pedido.creador?.nombre ?? 'Usuario'}
+            </span>
+            {pedido.actualizador?.nombre && pedido.estado !== 'PENDIENTE' && (
+              <span>
+                · Último cambio: <strong>{pedido.actualizador.nombre}</strong>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <button
+          onClick={handleDescargarExcel}
+          className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Excel
+        </button>
+      </div>
+
+      {/* Lista compacta de materiales */}
+      <div className="bg-slate-50 rounded-lg border border-slate-200 divide-y divide-slate-200 text-xs">
+        {pedido.pedido_items.map((item, idx) => (
+          <div
+            key={`${item.matricula}-${idx}`}
+            className="px-3 py-2 flex items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-slate-500 shrink-0">
+                {item.matricula}
+              </span>
+              <span className="text-slate-800 truncate">{item.descripcion}</span>
+            </div>
+            <span className="font-semibold text-slate-900 shrink-0">
+              {item.cantidad} {item.um}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Acciones según estado */}
+      <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+        {pedido.estado === 'PENDIENTE' && (
+          <>
+            <div className="flex items-center gap-2 flex-1 max-w-sm">
+              <div className="relative flex-1">
+                <Hash className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  value={codigoIdInput}
+                  onChange={(e) => setCodigoIdInput(e.target.value)}
+                  placeholder="Ej: 0029779"
+                  className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                />
+              </div>
+              <button
+                onClick={handleAsignarId}
+                disabled={procesando}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition cursor-pointer"
+              >
+                Asignar ID
+              </button>
+            </div>
+
+            <button
+              onClick={handleEliminar}
+              disabled={procesando}
+              className="text-xs text-red-600 hover:text-red-800 flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Eliminar
+            </button>
+          </>
+        )}
+
+        {pedido.estado === 'DISPONIBLE' && (
+          <button
+            onClick={handleMarcarRetirado}
+            disabled={procesando}
+            className="ml-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            Marcar como Retirado
+          </button>
+        )}
+
+        {pedido.estado === 'RETIRADO' && (
+          <div className="w-full flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Retirado el{' '}
+              {pedido.retirado_at
+                ? new Date(pedido.retirado_at).toLocaleString('es-AR')
+                : '-'}
+            </span>
+            <button
+              onClick={handleVolverDisponible}
+              disabled={procesando}
+              className="text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Volver a Disponible
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
