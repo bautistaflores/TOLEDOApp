@@ -18,9 +18,8 @@ export function Login() {
     });
 
     if (error) {
-      toast.error('Credenciales incorrectas');
-    } else {
-      toast.success('Sesión iniciada');
+      console.error('Error Supabase:', error);
+      toast.error(error.message);
     }
 
     setLoading(false);
