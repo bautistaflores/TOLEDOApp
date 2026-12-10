@@ -13,6 +13,11 @@ import type { Pedido } from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
 import { ConfirmModal } from './ConfirmModal';
+import { ImageDown, Copy } from 'lucide-react'; // sumalos a tu import actual de lucide-react
+import {
+  copiarImagenPedido,
+  descargarImagenPedido,
+} from '../lib/imageGenerator';
 
 interface Props {
   pedido: Pedido;
@@ -114,6 +119,42 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
       fecha_pedido: pedido.fecha_pedido,
       items: pedido.pedido_items,
     });
+  }
+
+  function getDatosImagen() {
+    return {
+      codigo_id: pedido.codigo_id,
+      reserva: pedido.reserva,
+      responsable_nombre: pedido.responsable_nombre,
+      numero_grafo: pedido.numero_grafo,
+      almacen: pedido.almacen,
+      contratista: pedido.contratista,
+      fecha_pedido: pedido.fecha_pedido,
+      items: pedido.pedido_items,
+    };
+  }
+
+  async function handleCopiarImagen() {
+    try {
+      const resultado = await copiarImagenPedido(getDatosImagen());
+      if (resultado === 'copiado') {
+        toast.success('Imagen copiada → pegala con Ctrl + V en WhatsApp');
+      } else {
+        toast.success('Imagen descargada (PNG)');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo generar la imagen');
+    }
+  }
+
+  async function handleDescargarImagen() {
+    try {
+      await descargarImagenPedido(getDatosImagen());
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo descargar la imagen');
+    }
   }
 
   const badgeColors = {
@@ -239,14 +280,38 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
         )}
 
         {pedido.estado === 'DISPONIBLE' && (
-          <button
-            onClick={handleMarcarRetirado}
-            disabled={procesando}
-            className="ml-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            Marcar como Retirado
-          </button>
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopiarImagen}
+                className="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                title="Copia la imagen para pegar directo con Ctrl + V en WhatsApp"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copiar para WSP
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDescargarImagen}
+                className="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                title="Descargar imagen PNG"
+              >
+                <ImageDown className="w-3.5 h-3.5" />
+                Imagen
+              </button>
+            </div>
+
+            <button
+              onClick={handleMarcarRetirado}
+              disabled={procesando}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              Marcar como Retirado
+            </button>
+          </div>
         )}
 
         {pedido.estado === 'RETIRADO' && (
