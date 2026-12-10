@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { catalogosService } from '../services/catalogosService';
 import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { ImportarMaterialesBar } from './ImportarMaterialesBar';
 
 interface Props {
   materiales: MaterialCatalogo[];
@@ -208,98 +209,102 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
         {/* Formulario de alta / edición */}
         <div className="p-5">
           {subTab === 'material' ? (
-            <form onSubmit={handleGuardarMaterial} className="space-y-3">
-              <h3 className="text-sm font-bold text-slate-800">
-                {editMaterialId !== null ? 'Editar Material' : 'Agregar Nuevo Material'}
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Matrícula
-                  </label>
-                  <input
-                    required
-                    value={matricula}
-                    onChange={(e) => setMatricula(e.target.value)}
-                    placeholder="Ej: 1027500"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
+            <>
+              <form onSubmit={handleGuardarMaterial} className="space-y-3">
+                <h3 className="text-sm font-bold text-slate-800">
+                  {editMaterialId !== null ? 'Editar Material' : 'Agregar Nuevo Material'}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Matrícula
+                    </label>
+                    <input
+                      required
+                      value={matricula}
+                      onChange={(e) => setMatricula(e.target.value)}
+                      placeholder="Ej: 1027500"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
 
-                <div className="md:col-span-4">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Descripción
-                  </label>
-                  <input
-                    required
-                    value={descripcion}
-                    onChange={(e) => setDescripcion(e.target.value)}
-                    placeholder="Ej: POSTE EUCALIPTO 7,5M..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                  />
-                </div>
+                  <div className="md:col-span-4">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Descripción
+                    </label>
+                    <input
+                      required
+                      value={descripcion}
+                      onChange={(e) => setDescripcion(e.target.value)}
+                      placeholder="Ej: POSTE EUCALIPTO 7,5M..."
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    />
+                  </div>
 
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    U.M.
-                  </label>
-                  <select
-                    value={um}
-                    onChange={(e) => setUm(e.target.value as 'PZ' | 'MTS')}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                  >
-                    <option value="PZ">PZ</option>
-                    <option value="MTS">MTS</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Categoría
-                  </label>
-                  <select
-                    value={categoria}
-                    onChange={(e) => setCategoria(e.target.value as CategoriaMaterial)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-                  >
-                    <option value="VARIOS">Varios</option>
-                    <option value="MEDIDOR">Medidor / Módem</option>
-                    <option value="CABLE">Cable</option>
-                    <option value="POSTE">Poste</option>
-                    <option value="TAPA">Tapa</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-2 flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    {editMaterialId !== null ? (
-                      <>
-                        <Check className="w-4 h-4" />
-                        Guardar
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4" />
-                        Agregar
-                      </>
-                    )}
-                  </button>
-                  {editMaterialId !== null && (
-                    <button
-                      type="button"
-                      onClick={resetMaterialForm}
-                      className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg cursor-pointer"
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      U.M.
+                    </label>
+                    <select
+                      value={um}
+                      onChange={(e) => setUm(e.target.value as 'PZ' | 'MTS')}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                     >
-                      Cancelar
+                      <option value="PZ">PZ</option>
+                      <option value="MTS">MTS</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Categoría
+                    </label>
+                    <select
+                      value={categoria}
+                      onChange={(e) => setCategoria(e.target.value as CategoriaMaterial)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    >
+                      <option value="VARIOS">Varios</option>
+                      <option value="MEDIDOR">Medidor / Módem</option>
+                      <option value="CABLE">Cable</option>
+                      <option value="POSTE">Poste</option>
+                      <option value="TAPA">Tapa</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2 flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {editMaterialId !== null ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          Guardar
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          Agregar
+                        </>
+                      )}
                     </button>
-                  )}
+                    {editMaterialId !== null && (
+                      <button
+                        type="button"
+                        onClick={resetMaterialForm}
+                        className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </form>
+              </form>
+
+              <ImportarMaterialesBar onImported={onSaved} />
+            </>
           ) : (
             <form onSubmit={handleGuardarResponsable} className="space-y-3">
               <h3 className="text-sm font-bold text-slate-800">

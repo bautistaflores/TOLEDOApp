@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
+import type { MaterialImportado } from '../lib/excelImporter';
 
 export const catalogosService = {
   async getResponsables(): Promise<Responsable[]> {
@@ -95,5 +96,48 @@ export const catalogosService = {
   async eliminarMaterial(id: number): Promise<void> {
     const { error } = await supabase.from('materiales').delete().eq('id', id);
     if (error) throw error;
+  },
+
+  async importarMaterialesMasivo(items: MaterialImportado[]): Promise<{
+    agregados: number;
+    repetidos: string[];
+  }> {
+    // 1. Traer matrículas ya existentes en la base
+    const { data: existentes, error: errSelect } = await supabase
+      .from('materiales')
+      .select('matricula');
+
+    if (errSelect) throw errSelect;
+
+    const existentesSet = new Set(
+      (existentes ?? []).map((m) => String(m.matricula).trim().toLowerCase())
+    );
+    const vistosEnArchivo = new Set<string>();
+
+    const paraInsertar: MaterialImportado[] = [];
+    const repetidos: string[] = [];
+
+    for (const item of items) {
+      const clave = item.matricula.trim().toLowerCase();
+      if (existentesSet.has(clave) || vistosEnArchivo.has(clave)) {
+        repetidos.push(item.matricula);
+      } else {
+        vistosEnArchivo.add(clave);
+        paraInsertar.push(item);
+      }
+    }
+
+    // 2. Insertar en bloques de 500 filas
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < paraInsertar.length; i += CHUNK_SIZE) {
+      const bloque = paraInsertar.slice(i, i + CHUNK_SIZE);
+      const { error: errInsert } = await supabase.from('materiales').insert(bloque);
+      if (errInsert) throw errInsert;
+    }
+
+    return {
+      agregados: paraInsertar.length,
+      repetidos,
+    };
   },
 };
