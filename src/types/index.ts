@@ -1,5 +1,6 @@
 export type EstadoPedido = 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO';
 export type Almacen = 'central' | 'rural';
+export type CategoriaMaterial = 'MEDIDOR' | 'CABLE' | 'POSTE' | 'TAPA' | 'VARIOS';
 
 export interface Perfil {
   id: string;
@@ -17,6 +18,7 @@ export interface MaterialCatalogo {
   matricula: string;
   descripcion: string;
   um: string;
+  categoria: CategoriaMaterial;
 }
 
 export interface PedidoItem {
@@ -26,6 +28,7 @@ export interface PedidoItem {
   descripcion: string;
   um: string;
   cantidad: number;
+  categoria?: CategoriaMaterial;
 }
 
 export interface Pedido {
@@ -36,7 +39,7 @@ export interface Pedido {
   responsable_nombre: string;
   almacen: Almacen;
   contratista: string;
-  fecha_pedido: string; // Formato YYYY-MM-DD desde Postgres
+  fecha_pedido: string;
   creado_por: string | null;
   actualizado_por: string | null;
   created_at: string;
@@ -52,6 +55,6 @@ export interface NuevoPedidoInput {
   responsable_nombre: string;
   almacen: Almacen;
   contratista: string;
-  fecha_pedido: string; // YYYY-MM-DD
+  fecha_pedido: string;
   items: PedidoItem[];
 }

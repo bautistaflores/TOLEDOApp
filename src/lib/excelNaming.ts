@@ -1,8 +1,7 @@
-import type { PedidoItem } from '../types';
+import type { CategoriaMaterial, PedidoItem } from '../types';
 
 /**
- * Mapa de matrícula -> segmento [sector/tipo de material] para el nombre del Excel.
- * Todos los materiales listados acá son EXCLUSIVOS (van en un Excel por separado).
+ * Mapa de matrícula -> segmento [sector/tipo de material] para medidores/módems.
  */
 export const ETIQUETAS_POR_MATRICULA: Record<string, string> = {
   '1091001': 'CS-MEDIDORES MONOFASICOS',
@@ -15,8 +14,22 @@ export const ETIQUETAS_POR_MATRICULA: Record<string, string> = {
   '1080004': 'MI-MODEM PLC I310',
 };
 
-export function esMaterialExclusivo(matricula: string | number): boolean {
-  return String(matricula).trim() in ETIQUETAS_POR_MATRICULA;
+/**
+ * Prefijo de sector para pedidos compuestos únicamente por POSTES, según apellido.
+ */
+const SECTOR_POSTE_POR_APELLIDO: Record<string, string> = {
+  casali: 'CCR-POSTE',
+  vazquez: 'MANTENIMIENTO-POSTE',
+};
+
+export function esMaterialExclusivo(
+  matricula: string | number,
+  categoria?: CategoriaMaterial
+): boolean {
+  return (
+    categoria === 'MEDIDOR' ||
+    String(matricula).trim() in ETIQUETAS_POR_MATRICULA
+  );
 }
 
 export function tieneMezclaInvalida(items: PedidoItem[]): boolean {
@@ -24,13 +37,13 @@ export function tieneMezclaInvalida(items: PedidoItem[]): boolean {
   const matriculasUnicas = new Set(items.map((i) => String(i.matricula).trim()));
   if (matriculasUnicas.size <= 1) return false;
 
-  return items.some((i) => esMaterialExclusivo(i.matricula));
+  return items.some((i) => esMaterialExclusivo(i.matricula, i.categoria));
 }
 
 function formatearFechaGuiones(fechaISO: string): string {
   const [anio, mes, dia] = fechaISO.split('-');
   if (!anio || !mes || !dia) return fechaISO;
-  return `${Number(dia)}-${Number(mes)}-${anio}`;
+  return `${dia.padStart(2, '0')}-${mes.padStart(2, '0')}-${anio}`;
 }
 
 function capitalizar(texto: string): string {
@@ -40,19 +53,48 @@ function capitalizar(texto: string): string {
 }
 
 function extraerApellido(responsableNombre: string): string {
-    const limpio = responsableNombre.trim();
-    if (!limpio) return '';
-  
-    // Si tiene coma ("Cristian, Sarena") -> toma lo que está después de la coma ("Sarena")
-    if (limpio.includes(',')) {
-      const partes = limpio.split(',').map((p) => p.trim()).filter(Boolean);
-      return capitalizar(partes[partes.length - 1] ?? '');
-    }
-  
-    // Si no tiene coma ("Cristian Sarena") -> toma la última palabra
-    const palabras = limpio.split(/\s+/).filter(Boolean);
-    return capitalizar(palabras[palabras.length - 1] ?? '');
+  const limpio = responsableNombre.trim();
+  if (!limpio) return '';
+
+  if (limpio.includes(',')) {
+    const partes = limpio.split(',').map((p) => p.trim()).filter(Boolean);
+    return capitalizar(partes[partes.length - 1] ?? '');
   }
+
+  const palabras = limpio.split(/\s+/).filter(Boolean);
+  return capitalizar(palabras[palabras.length - 1] ?? '');
+}
+
+function resolverEtiquetaMaterial(items: PedidoItem[], apellido: string): string {
+  if (items.length === 0) return 'VARIOS';
+
+  // 1. Si hay un medidor/módem mapeado por matrícula
+  const itemMapeado = items.find(
+    (item) => String(item.matricula).trim() in ETIQUETAS_POR_MATRICULA
+  );
+  if (itemMapeado) {
+    return ETIQUETAS_POR_MATRICULA[String(itemMapeado.matricula).trim()];
+  }
+
+  // 2. Si todos los ítems pertenecen a la misma categoría específica
+  const categorias = new Set<CategoriaMaterial>(
+    items.map((i) => i.categoria ?? 'VARIOS')
+  );
+
+  if (categorias.size === 1) {
+    const unica = [...categorias][0];
+    if (unica === 'POSTE') {
+      const claveApellido = apellido.toLowerCase();
+      return SECTOR_POSTE_POR_APELLIDO[claveApellido] ?? 'POSTE';
+    }
+    if (unica === 'TAPA') return 'TAPAS';
+    if (unica === 'CABLE') return 'CABLE';
+    if (unica === 'MEDIDOR') return 'MEDIDORES';
+  }
+
+  // 3. Cualquier mezcla (o categoría VARIOS)
+  return 'VARIOS';
+}
 
 function limpiarCaracteresArchivo(nombre: string): string {
   return nombre.replace(/[<>:"/\\|?*]/g, '').trim();
@@ -67,14 +109,7 @@ export function generarNombreArchivoExcel(params: {
   const reserva = params.reserva.trim().toUpperCase();
   const fecha = formatearFechaGuiones(params.fecha_pedido);
   const apellido = extraerApellido(params.responsable_nombre);
-
-  const itemMapeado = params.items.find((item) =>
-    esMaterialExclusivo(item.matricula)
-  );
-
-  const tipoMaterial = itemMapeado
-    ? ETIQUETAS_POR_MATRICULA[String(itemMapeado.matricula).trim()]
-    : 'VARIOS';
+  const tipoMaterial = resolverEtiquetaMaterial(params.items, apellido);
 
   const nombreBase = `PEDIDO MATERIALES-${reserva}-${tipoMaterial}-${fecha} - ${apellido}`;
   return `${limpiarCaracteresArchivo(nombreBase)}.xlsx`;

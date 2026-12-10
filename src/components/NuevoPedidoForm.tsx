@@ -1,7 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Almacen, MaterialCatalogo, PedidoItem, Responsable } from '../types';
+import type {
+  Almacen,
+  CategoriaMaterial,
+  MaterialCatalogo,
+  PedidoItem,
+  Responsable,
+} from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
 import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
@@ -33,10 +39,19 @@ export function NuevoPedidoForm({
   const [contratista, setContratista] = useState('TOLEDO');
   const [fechaPedido, setFechaPedido] = useState(getHoyISO());
 
+  const [filtroCategoria, setFiltroCategoria] = useState<CategoriaMaterial>('VARIOS');
   const [materialIdSeleccionado, setMaterialIdSeleccionado] = useState('');
   const [cantidad, setCantidad] = useState('1');
   const [items, setItems] = useState<PedidoItem[]>([]);
   const [guardando, setGuardando] = useState(false);
+
+  const materialesFiltrados = materiales.filter((m) => {
+    const cat = m.categoria ?? 'VARIOS';
+    if (filtroCategoria === 'VARIOS') {
+      return cat !== 'MEDIDOR';
+    }
+    return cat === filtroCategoria;
+  });
 
   const materialActual = materiales.find(
     (m) => String(m.id) === materialIdSeleccionado
@@ -63,8 +78,11 @@ export function NuevoPedidoForm({
     }
 
     const matriculaNueva = String(materialActual.matricula).trim();
-    const nuevoEsExclusivo = esMaterialExclusivo(matriculaNueva);
-    const yaHayExclusivo = items.some((i) => esMaterialExclusivo(i.matricula));
+    const categoriaNueva = materialActual.categoria ?? 'VARIOS';
+    const nuevoEsExclusivo = esMaterialExclusivo(matriculaNueva, categoriaNueva);
+    const yaHayExclusivo = items.some((i) =>
+      esMaterialExclusivo(i.matricula, i.categoria)
+    );
     const esMismoMaterial = items.some(
       (i) => String(i.matricula).trim() === matriculaNueva
     );
@@ -95,6 +113,7 @@ export function NuevoPedidoForm({
           descripcion: materialActual.descripcion,
           um: materialActual.um,
           cantidad: cantNum,
+          categoria: categoriaNueva,
         },
       ]);
     }
@@ -254,6 +273,35 @@ export function NuevoPedidoForm({
           Materiales a transferir
         </h3>
 
+        {/* Filtro orientativo por categoría */}
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'VARIOS', label: 'Varios' },
+              { id: 'MEDIDOR', label: 'Medidores' },
+              { id: 'CABLE', label: 'Cables' },
+              { id: 'POSTE', label: 'Postes' },
+              { id: 'TAPA', label: 'Tapas' },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                setFiltroCategoria(cat.id);
+                setMaterialIdSeleccionado('');
+              }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition cursor-pointer ${
+                filtroCategoria === cat.id
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6">
             <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -265,7 +313,7 @@ export function NuevoPedidoForm({
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
             >
               <option value="">-- Seleccionar material --</option>
-              {materiales.map((m) => (
+              {materialesFiltrados.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.descripcion} ({m.matricula})
                 </option>

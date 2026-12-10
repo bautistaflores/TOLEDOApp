@@ -41,6 +41,7 @@ export const pedidosService = {
       descripcion: item.descripcion,
       um: item.um,
       cantidad: item.cantidad,
+      categoria: item.categoria ?? 'VARIOS',
     }));
 
     const { error: itemsError } = await supabase

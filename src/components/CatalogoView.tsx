@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Plus, Pencil, Trash2, Check, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { catalogosService } from '../services/catalogosService';
-import type { MaterialCatalogo, Responsable } from '../types';
+import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
 import { ConfirmModal } from './ConfirmModal';
 
 interface Props {
@@ -26,6 +26,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
   const [matricula, setMatricula] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [um, setUm] = useState<'PZ' | 'MTS'>('PZ');
+  const [categoria, setCategoria] = useState<CategoriaMaterial>('VARIOS');
 
   // Estado Responsable
   const [editResponsableId, setEditResponsableId] = useState<number | null>(null);
@@ -40,6 +41,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     setMatricula('');
     setDescripcion('');
     setUm('PZ');
+    setCategoria('VARIOS');
   }
 
   function resetResponsableForm() {
@@ -53,6 +55,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     setMatricula(m.matricula);
     setDescripcion(m.descripcion);
     setUm(m.um === 'MTS' ? 'MTS' : 'PZ');
+    setCategoria(m.categoria ?? 'VARIOS');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -72,11 +75,12 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
           editMaterialId,
           matricula,
           descripcion,
-          um
+          um,
+          categoria
         );
         toast.success('Material actualizado');
       } else {
-        await catalogosService.crearMaterial(matricula, descripcion, um);
+        await catalogosService.crearMaterial(matricula, descripcion, um, categoria);
         toast.success('Material agregado al catálogo');
       }
       resetMaterialForm();
@@ -141,7 +145,8 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
       !q ||
       m.matricula.toLowerCase().includes(q) ||
       m.descripcion.toLowerCase().includes(q) ||
-      m.um.toLowerCase().includes(q)
+      m.um.toLowerCase().includes(q) ||
+      (m.categoria ?? 'VARIOS').toLowerCase().includes(q)
   );
 
   const responsablesFiltrados = responsables.filter(
@@ -204,7 +209,8 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
-                <div className="md:col-span-5">
+
+                <div className="md:col-span-4">
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Descripción
                   </label>
@@ -216,6 +222,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
+
                 <div className="md:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     U.M.
@@ -229,7 +236,25 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     <option value="MTS">MTS</option>
                   </select>
                 </div>
-                <div className="md:col-span-3 flex gap-2">
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Categoría
+                  </label>
+                  <select
+                    value={categoria}
+                    onChange={(e) => setCategoria(e.target.value as CategoriaMaterial)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="VARIOS">Varios</option>
+                    <option value="MEDIDOR">Medidor / Módem</option>
+                    <option value="CABLE">Cable</option>
+                    <option value="POSTE">Poste</option>
+                    <option value="TAPA">Tapa</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-2 flex gap-2">
                   <button
                     type="submit"
                     disabled={loading}
@@ -251,7 +276,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     <button
                       type="button"
                       onClick={resetMaterialForm}
-                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm rounded-lg cursor-pointer"
+                      className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -269,13 +294,13 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <div className="md:col-span-5">
                   <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Apellido y Nombre
+                    Nombre y Apellido
                   </label>
                   <input
                     required
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej: Casali, Christian"
+                    placeholder="Ej: Christian, Casali"
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
@@ -335,7 +360,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder={
               subTab === 'material'
-                ? 'Buscar por matrícula o descripción...'
+                ? 'Buscar por matrícula, descripción o categoría...'
                 : 'Buscar por responsable o número de reserva...'
             }
             className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
@@ -349,6 +374,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                 <tr>
                   <th className="px-4 py-2.5">Matrícula</th>
                   <th className="px-4 py-2.5">Descripción</th>
+                  <th className="px-4 py-2.5 text-center">Categoría</th>
                   <th className="px-4 py-2.5 text-center">U.M.</th>
                   <th className="px-4 py-2.5 text-right w-24">Acciones</th>
                 </tr>
@@ -356,7 +382,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
               <tbody className="divide-y divide-slate-200">
                 {materialesFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
                       No se encontraron materiales.
                     </td>
                   </tr>
@@ -367,6 +393,11 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                         {m.matricula}
                       </td>
                       <td className="px-4 py-2.5 text-slate-800">{m.descripcion}</td>
+                      <td className="px-4 py-2.5 text-center">
+                        <span className="px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded font-medium">
+                          {m.categoria ?? 'VARIOS'}
+                        </span>
+                      </td>
                       <td className="px-4 py-2.5 text-center">
                         <span className="px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded font-medium">
                           {m.um}

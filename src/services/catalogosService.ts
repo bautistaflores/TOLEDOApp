@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import type { MaterialCatalogo, Responsable } from '../types';
+import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
 
 export const catalogosService = {
   async getResponsables(): Promise<Responsable[]> {
@@ -54,7 +54,8 @@ export const catalogosService = {
   async crearMaterial(
     matricula: string,
     descripcion: string,
-    um: string
+    um: string,
+    categoria: CategoriaMaterial
   ): Promise<MaterialCatalogo> {
     const { data, error } = await supabase
       .from('materiales')
@@ -62,6 +63,7 @@ export const catalogosService = {
         matricula: matricula.trim(),
         descripcion: descripcion.trim().toUpperCase(),
         um: um.trim().toUpperCase(),
+        categoria,
       })
       .select()
       .single();
@@ -74,7 +76,8 @@ export const catalogosService = {
     id: number,
     matricula: string,
     descripcion: string,
-    um: string
+    um: string,
+    categoria: CategoriaMaterial
   ): Promise<void> {
     const { error } = await supabase
       .from('materiales')
@@ -82,6 +85,7 @@ export const catalogosService = {
         matricula: matricula.trim(),
         descripcion: descripcion.trim().toUpperCase(),
         um: um.trim().toUpperCase(),
+        categoria,
       })
       .eq('id', id);
 
