@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Plus, Trash2, FileSpreadsheet } from 'lucide-react';
+import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { Plus, Trash2, FileSpreadsheet, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import type {
   Almacen,
@@ -41,17 +41,41 @@ export function NuevoPedidoForm({
 
   const [filtroCategoria, setFiltroCategoria] = useState<CategoriaMaterial>('VARIOS');
   const [materialIdSeleccionado, setMaterialIdSeleccionado] = useState('');
+  const [busquedaMaterial, setBusquedaMaterial] = useState('');
+  const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+
   const [cantidad, setCantidad] = useState('1');
   const [items, setItems] = useState<PedidoItem[]>([]);
   const [guardando, setGuardando] = useState(false);
 
-  const materialesFiltrados = materiales.filter((m) => {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const cantidadRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setMostrarSugerencias(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const materialesPorCategoria = materiales.filter((m) => {
     const cat = m.categoria ?? 'VARIOS';
     if (filtroCategoria === 'VARIOS') {
       return cat !== 'MEDIDOR';
     }
     return cat === filtroCategoria;
   });
+
+  const termino = busquedaMaterial.trim().toLowerCase();
+  const sugerencias = materialesPorCategoria.filter(
+    (m) =>
+      !termino ||
+      m.descripcion.toLowerCase().includes(termino) ||
+      String(m.matricula).toLowerCase().includes(termino)
+  );
 
   const materialActual = materiales.find(
     (m) => String(m.id) === materialIdSeleccionado
@@ -65,9 +89,20 @@ export function NuevoPedidoForm({
     }
   }
 
+  function handleSeleccionarMaterial(m: MaterialCatalogo) {
+    setMaterialIdSeleccionado(String(m.id));
+    setBusquedaMaterial(m.descripcion);
+    setMostrarSugerencias(false);
+    // Pasa foco directo a Cantidad y selecciona el "1"
+    setTimeout(() => {
+      cantidadRef.current?.focus();
+      cantidadRef.current?.select();
+    }, 0);
+  }
+
   function handleAgregarItem() {
     if (!materialActual) {
-      toast.error('Elegí un material de la lista');
+      toast.error('Elegí un material de la lista de coincidencias');
       return;
     }
 
@@ -119,6 +154,7 @@ export function NuevoPedidoForm({
     }
 
     setMaterialIdSeleccionado('');
+    setBusquedaMaterial('');
     setCantidad('1');
   }
 
@@ -277,7 +313,7 @@ export function NuevoPedidoForm({
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'VARIOS', label: 'Varios' },
+              { id: 'VARIOS', label: 'Varios (todos menos medidores)' },
               { id: 'MEDIDOR', label: 'Medidores' },
               { id: 'CABLE', label: 'Cables' },
               { id: 'POSTE', label: 'Postes' },
@@ -290,6 +326,7 @@ export function NuevoPedidoForm({
               onClick={() => {
                 setFiltroCategoria(cat.id);
                 setMaterialIdSeleccionado('');
+                setBusquedaMaterial('');
               }}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition cursor-pointer ${
                 filtroCategoria === cat.id
@@ -303,22 +340,63 @@ export function NuevoPedidoForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div className="md:col-span-6">
+          {/* Buscador con autocompletado por descripción o matrícula */}
+          <div className="md:col-span-6 relative" ref={dropdownRef}>
             <label className="block text-xs font-medium text-slate-600 mb-1">
-              Descripción del material
+              Buscar material (por nombre o matrícula)
             </label>
-            <select
-              value={materialIdSeleccionado}
-              onChange={(e) => setMaterialIdSeleccionado(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-              <option value="">-- Seleccionar material --</option>
-              {materialesFiltrados.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.descripcion} ({m.matricula})
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={busquedaMaterial}
+                onFocus={() => setMostrarSugerencias(true)}
+                onChange={(e) => {
+                  setBusquedaMaterial(e.target.value);
+                  setMaterialIdSeleccionado('');
+                  setMostrarSugerencias(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && mostrarSugerencias) {
+                    e.preventDefault();
+                    if (sugerencias.length === 1) {
+                      handleSeleccionarMaterial(sugerencias[0]);
+                    }
+                  }
+                }}
+                placeholder="Escribí descripción o matrícula..."
+                className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+
+            {mostrarSugerencias && (
+              <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-20 divide-y divide-slate-100">
+                {sugerencias.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs text-slate-400">
+                    No hay materiales que coincidan en esta categoría.
+                  </div>
+                ) : (
+                  sugerencias.slice(0, 50).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleSeleccionarMaterial(m)}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-mono font-semibold text-slate-700 mr-2">
+                          {m.matricula}
+                        </span>
+                        <span className="text-slate-800">{m.descripcion}</span>
+                      </div>
+                      <span className="shrink-0 px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">
+                        {m.um}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           <div className="md:col-span-2">
@@ -330,7 +408,7 @@ export function NuevoPedidoForm({
               readOnly
               value={materialActual?.matricula ?? ''}
               placeholder="Auto"
-              className="w-full px-3 py-2 border border-slate-200 bg-slate-50 rounded-lg text-sm text-slate-600"
+              className="w-full px-3 py-2 border border-slate-200 bg-slate-50 rounded-lg text-sm text-slate-600 font-mono"
             />
           </div>
 
@@ -339,11 +417,19 @@ export function NuevoPedidoForm({
               Cantidad {materialActual ? `(${materialActual.um})` : ''}
             </label>
             <input
+              ref={cantidadRef}
               type="number"
               min="0.01"
               step="any"
               value={cantidad}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setCantidad(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAgregarItem();
+                }
+              }}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
           </div>

@@ -16,9 +16,21 @@ type ConfirmTarget =
   | { tipo: 'responsable'; item: Responsable }
   | null;
 
+type FiltroCategoria = 'TODOS' | CategoriaMaterial;
+
+const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
+  { id: 'TODOS', label: 'Todos' },
+  { id: 'MEDIDOR', label: 'Medidores' },
+  { id: 'CABLE', label: 'Cables' },
+  { id: 'POSTE', label: 'Postes' },
+  { id: 'TAPA', label: 'Tapas' },
+  { id: 'VARIOS', label: 'Varios' },
+];
+
 export function CatalogoView({ materiales, responsables, onSaved }: Props) {
   const [subTab, setSubTab] = useState<'material' | 'responsable'>('material');
   const [busqueda, setBusqueda] = useState('');
+  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
   const [loading, setLoading] = useState(false);
 
   // Estado Material
@@ -140,14 +152,18 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
 
   const q = busqueda.trim().toLowerCase();
 
-  const materialesFiltrados = materiales.filter(
-    (m) =>
+  const materialesFiltrados = materiales.filter((m) => {
+    const cat = m.categoria ?? 'VARIOS';
+    const coincideCategoria =
+      filtroCategoria === 'TODOS' || cat === filtroCategoria;
+    const coincideTexto =
       !q ||
       m.matricula.toLowerCase().includes(q) ||
       m.descripcion.toLowerCase().includes(q) ||
       m.um.toLowerCase().includes(q) ||
-      (m.categoria ?? 'VARIOS').toLowerCase().includes(q)
-  );
+      cat.toLowerCase().includes(q);
+    return coincideCategoria && coincideTexto;
+  });
 
   const responsablesFiltrados = responsables.filter(
     (r) =>
@@ -350,7 +366,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
         </div>
       </div>
 
-      {/* Buscador + Tabla completa */}
+      {/* Buscador + Filtros + Tabla completa */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -366,6 +382,25 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
             className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
         </div>
+
+        {subTab === 'material' && (
+          <div className="flex flex-wrap gap-2">
+            {FILTROS_CATEGORIA.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setFiltroCategoria(cat.id)}
+                className={`px-3 py-1 text-xs font-medium rounded-lg border transition cursor-pointer ${
+                  filtroCategoria === cat.id
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {subTab === 'material' ? (
           <div className="overflow-x-auto border border-slate-200 rounded-lg">

@@ -7,8 +7,20 @@ import { Login } from './components/Login';
 import { NuevoPedidoForm } from './components/NuevoPedidoForm';
 import { PedidoCard } from './components/PedidoCard';
 import { CatalogoView } from './components/CatalogoView';
+import { esMaterialExclusivo } from './lib/excelNaming';
+import type { CategoriaMaterial } from './types';
 
 type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
+type FiltroCategoria = 'TODOS' | CategoriaMaterial;
+
+const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
+  { id: 'TODOS', label: 'Todos' },
+  { id: 'MEDIDOR', label: 'Medidores' },
+  { id: 'CABLE', label: 'Cables' },
+  { id: 'POSTE', label: 'Postes' },
+  { id: 'TAPA', label: 'Tapas' },
+  { id: 'VARIOS', label: 'Varios' },
+];
 
 export default function App() {
   const { user, perfil, loading: authLoading, signOut } = useAuth();
@@ -23,6 +35,7 @@ export default function App() {
 
   const [tab, setTab] = useState<Tab>('DISPONIBLE');
   const [busqueda, setBusqueda] = useState('');
+  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
 
   if (authLoading) {
     return (
@@ -53,7 +66,18 @@ export default function App() {
       : retirados;
 
   const listaFiltrada = listaActiva.filter((p) => {
+    const coincideCategoria =
+      filtroCategoria === 'TODOS' ||
+      p.pedido_items.some((item) => {
+        if (filtroCategoria === 'MEDIDOR') {
+          return esMaterialExclusivo(item.matricula, item.categoria);
+        }
+        return (item.categoria ?? 'VARIOS') === filtroCategoria;
+      });
+
+    if (!coincideCategoria) return false;
     if (!busqueda.trim()) return true;
+
     const q = busqueda.toLowerCase();
     return (
       (p.codigo_id ?? '').toLowerCase().includes(q) ||
@@ -185,7 +209,7 @@ export default function App() {
             onSaved={recargarCatalogos}
           />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
               <input
@@ -195,6 +219,24 @@ export default function App() {
                 placeholder="Buscar por ID, reserva, responsable o material..."
                 className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
+            </div>
+
+            {/* Filtros por categoría */}
+            <div className="flex flex-wrap gap-2">
+              {FILTROS_CATEGORIA.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setFiltroCategoria(cat.id)}
+                  className={`px-3 py-1 text-xs font-medium rounded-lg border transition cursor-pointer ${
+                    filtroCategoria === cat.id
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
             </div>
 
             {dataLoading ? (
