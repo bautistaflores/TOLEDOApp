@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import type { Almacen, MaterialCatalogo, PedidoItem, Responsable } from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
+import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
 
 interface Props {
   responsables: Responsable[];
@@ -32,7 +33,6 @@ export function NuevoPedidoForm({
   const [contratista, setContratista] = useState('TOLEDO');
   const [fechaPedido, setFechaPedido] = useState(getHoyISO());
 
-  // Estado para ir agregando materiales
   const [materialIdSeleccionado, setMaterialIdSeleccionado] = useState('');
   const [cantidad, setCantidad] = useState('1');
   const [items, setItems] = useState<PedidoItem[]>([]);
@@ -62,12 +62,27 @@ export function NuevoPedidoForm({
       return;
     }
 
-    // Si ya estaba agregado, sumamos la cantidad
-    const existente = items.find((i) => i.matricula === materialActual.matricula);
+    const matriculaNueva = String(materialActual.matricula).trim();
+    const nuevoEsExclusivo = esMaterialExclusivo(matriculaNueva);
+    const yaHayExclusivo = items.some((i) => esMaterialExclusivo(i.matricula));
+    const esMismoMaterial = items.some(
+      (i) => String(i.matricula).trim() === matriculaNueva
+    );
+
+    if (items.length > 0 && !esMismoMaterial && (nuevoEsExclusivo || yaHayExclusivo)) {
+      toast.error(
+        'Los medidores y módems se piden por separado. No podés mezclarlos en un mismo pedido.'
+      );
+      return;
+    }
+
+    const existente = items.find(
+      (i) => String(i.matricula).trim() === matriculaNueva
+    );
     if (existente) {
       setItems((prev) =>
         prev.map((i) =>
-          i.matricula === materialActual.matricula
+          String(i.matricula).trim() === matriculaNueva
             ? { ...i, cantidad: i.cantidad + cantNum }
             : i
         )
@@ -76,7 +91,7 @@ export function NuevoPedidoForm({
       setItems((prev) => [
         ...prev,
         {
-          matricula: materialActual.matricula,
+          matricula: matriculaNueva,
           descripcion: materialActual.descripcion,
           um: materialActual.um,
           cantidad: cantNum,
@@ -107,6 +122,12 @@ export function NuevoPedidoForm({
       toast.error('Agregá al menos un material al pedido');
       return;
     }
+    if (tieneMezclaInvalida(items)) {
+      toast.error(
+        'Este pedido mezcla medidores/módems con otros materiales. Dejá solo uno.'
+      );
+      return;
+    }
 
     setGuardando(true);
     try {
@@ -124,7 +145,6 @@ export function NuevoPedidoForm({
 
       toast.success('Pedido creado en Pendientes y Excel descargado');
 
-      // Reset del formulario
       setItems([]);
       setFechaPedido(getHoyISO());
       onPedidoCreado();

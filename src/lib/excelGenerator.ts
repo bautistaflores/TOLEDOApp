@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import type { PedidoItem, Almacen } from '../types';
+import { generarNombreArchivoExcel } from './excelNaming';
 
 export interface DatosExcel {
   codigo_id?: string | null;
@@ -181,6 +182,12 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const sufijoId = pedido.codigo_id ? `_ID-${pedido.codigo_id}` : '_SIN-ID';
-  saveAs(blob, `Pedido_${pedido.reserva}_${pedido.fecha_pedido}${sufijoId}.xlsx`);
+
+  const nombreArchivo = generarNombreArchivoExcel({
+    reserva: pedido.reserva,
+    responsable_nombre: pedido.responsable_nombre,
+    fecha_pedido: pedido.fecha_pedido,
+    items: pedido.items,
+  });
+  saveAs(blob, nombreArchivo);
 }
