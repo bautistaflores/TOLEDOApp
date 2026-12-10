@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { Toaster } from 'sonner';
-import { LogOut, PlusCircle, Database, Search, Moon, Sun, Monitor, Settings } from 'lucide-react';
+import {
+  LogOut,
+  PlusCircle,
+  Database,
+  Search,
+  Moon,
+  Sun,
+  Monitor,
+  Settings,
+} from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { UserSettingsModal } from './components/UserSettingsModal';
 import { useAuth } from './hooks/useAuth';
@@ -26,7 +35,13 @@ const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
 ];
 
 export default function App() {
-  const { user, perfil, loading: authLoading, signOut, actualizarNombreLocal } = useAuth();
+  const {
+    user,
+    perfil,
+    loading: authLoading,
+    signOut,
+    actualizarNombreLocal,
+  } = useAuth();
   const {
     pedidos,
     responsables,
@@ -40,7 +55,7 @@ export default function App() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
   const { theme, resolvedTheme, cycleTheme } = useTheme();
-  const [settingsOpen, setSettingsOpen] = useState(false);  
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   if (authLoading) {
     return (
@@ -115,6 +130,23 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Catálogo */}
+            <button
+              type="button"
+              onClick={() => setTab('CATALOGO')}
+              className={`px-2.5 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer ${
+                tab === 'CATALOGO'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+              title="Administrar materiales y responsables"
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Catálogo</span>
+            </button>
+
+            <div className="w-px h-4 bg-slate-200" />
+
             {/* Selector Claro / Oscuro / Sistema */}
             <button
               type="button"
@@ -205,20 +237,6 @@ export default function App() {
               }`}
             >
               Retirados ({retirados.length})
-            </button>
-
-            <div className="w-px h-5 bg-slate-200 mx-1 hidden sm:block" />
-
-            <button
-              onClick={() => setTab('CATALOGO')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer ${
-                tab === 'CATALOGO'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Database className="w-4 h-4" />
-              Catálogo
             </button>
           </div>
 
