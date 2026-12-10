@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Toaster } from 'sonner';
-import { LogOut, PlusCircle, Database, Search } from 'lucide-react';
+import { LogOut, PlusCircle, Database, Search, Moon, Sun, Monitor, Settings } from 'lucide-react';
+import { useTheme } from './hooks/useTheme';
+import { UserSettingsModal } from './components/UserSettingsModal';
 import { useAuth } from './hooks/useAuth';
 import { usePedidos } from './hooks/usePedidos';
 import { Login } from './components/Login';
@@ -23,7 +25,7 @@ const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
 ];
 
 export default function App() {
-  const { user, perfil, loading: authLoading, signOut } = useAuth();
+  const { user, perfil, loading: authLoading, signOut, actualizarNombreLocal } = useAuth();
   const {
     pedidos,
     responsables,
@@ -36,6 +38,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('DISPONIBLE');
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
+  const { theme, resolvedTheme, cycleTheme } = useTheme();
+  const [settingsOpen, setSettingsOpen] = useState(false);  
 
   if (authLoading) {
     return (
@@ -48,7 +52,7 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-right" richColors theme={resolvedTheme} />
         <Login />
       </>
     );
@@ -93,7 +97,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right" richColors theme={resolvedTheme} />
 
       {/* Navbar limpia */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
@@ -110,10 +114,50 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-slate-600 hidden sm:inline">
-              {perfil?.nombre ?? user.email}
-            </span>
+          <div className="flex items-center gap-2">
+            {/* Selector Claro / Oscuro / Sistema */}
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer flex items-center gap-1 text-xs"
+              title={`Tema: ${
+                theme === 'light'
+                  ? 'Claro'
+                  : theme === 'dark'
+                  ? 'Oscuro'
+                  : 'Sistema'
+              } (clic para cambiar)`}
+            >
+              {theme === 'light' ? (
+                <Sun className="w-4 h-4" />
+              ) : theme === 'dark' ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <Monitor className="w-4 h-4" />
+              )}
+              <span className="hidden md:inline capitalize">
+                {theme === 'light'
+                  ? 'Claro'
+                  : theme === 'dark'
+                  ? 'Oscuro'
+                  : 'Sistema'}
+              </span>
+            </button>
+
+            <div className="w-px h-4 bg-slate-200" />
+
+            {/* Usuario + Configuración */}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="px-2 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+              title="Configuración de usuario"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {perfil?.nombre ?? user.email}
+              </span>
+            </button>
 
             <button
               onClick={signOut}
@@ -262,6 +306,19 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <UserSettingsModal
+        key={perfil?.nombre ?? user.id}
+        open={settingsOpen}
+        userId={user.id}
+        email={user.email ?? ''}
+        nombreActual={perfil?.nombre ?? ''}
+        onClose={() => setSettingsOpen(false)}
+        onNombreActualizado={(nuevoNombre) => {
+          actualizarNombreLocal(nuevoNombre);
+          recargarPedidos();
+        }}
+      />
     </div>
   );
 }

@@ -48,11 +48,18 @@ export function useAuth() {
     await supabase.auth.signOut();
   }
 
+  function actualizarNombreLocal(nuevoNombre: string) {
+    setPerfil((prev) =>
+      prev ? { ...prev, nombre: nuevoNombre } : prev
+    );
+  }
+  
   return {
     session,
     user: session?.user ?? null,
     perfil,
     loading,
     signOut,
+    actualizarNombreLocal,
   };
 }
