@@ -9,7 +9,7 @@ import type {
   Responsable,
 } from '../types';
 import { pedidosService } from '../services/pedidosService';
-import { generarExcelTransferencia } from '../lib/excelGenerator';
+import { esValeriaVazquez, generarExcelTransferencia } from '../lib/excelGenerator';
 import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
 
 interface Props {
@@ -38,6 +38,8 @@ export function NuevoPedidoForm({
   const [almacen, setAlmacen] = useState<Almacen>('central');
   const [contratista, setContratista] = useState('TOLEDO');
   const [fechaPedido, setFechaPedido] = useState(getHoyISO());
+  const [numeroGrafo, setNumeroGrafo] = useState('');
+  const mostrarGrafo = esValeriaVazquez(responsableNombre);
 
   const [filtroCategoria, setFiltroCategoria] = useState<CategoriaMaterial>('VARIOS');
   const [materialIdSeleccionado, setMaterialIdSeleccionado] = useState('');
@@ -87,6 +89,7 @@ export function NuevoPedidoForm({
     if (encontrado) {
       setReserva(encontrado.reserva_default);
     }
+    setNumeroGrafo(esValeriaVazquez(nombre) ? '4034912' : '');
   }
 
   function handleSeleccionarMaterial(m: MaterialCatalogo) {
@@ -169,6 +172,10 @@ export function NuevoPedidoForm({
       toast.error('Seleccioná un responsable del sector');
       return;
     }
+    if (mostrarGrafo && !numeroGrafo.trim()) {
+      toast.error('Ingresá el número de grafo');
+      return;
+    }
     if (!reserva.trim()) {
       toast.error('Ingresá un número de reserva');
       return;
@@ -189,6 +196,7 @@ export function NuevoPedidoForm({
       const payload = {
         reserva,
         responsable_nombre: responsableNombre,
+        numero_grafo: mostrarGrafo ? numeroGrafo.trim() : null,
         almacen,
         contratista,
         fecha_pedido: fechaPedido,
@@ -259,6 +267,22 @@ export function NuevoPedidoForm({
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
         </div>
+
+        {mostrarGrafo && (
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Número de Grafo
+            </label>
+            <input
+              type="text"
+              required
+              value={numeroGrafo}
+              onChange={(e) => setNumeroGrafo(e.target.value)}
+              placeholder="Ej: 4034912"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">

@@ -37,6 +37,7 @@ export interface Pedido {
   estado: EstadoPedido;
   reserva: string;
   responsable_nombre: string;
+  numero_grafo?: string | null;
   almacen: Almacen;
   contratista: string;
   fecha_pedido: string;
@@ -53,6 +54,7 @@ export interface Pedido {
 export interface NuevoPedidoInput {
   reserva: string;
   responsable_nombre: string;
+  numero_grafo?: string | null;
   almacen: Almacen;
   contratista: string;
   fecha_pedido: string;

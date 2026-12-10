@@ -23,6 +23,7 @@ export const pedidosService = {
       .insert({
         reserva: input.reserva.trim(),
         responsable_nombre: input.responsable_nombre,
+        numero_grafo: input.numero_grafo?.trim() || null,
         almacen: input.almacen,
         contratista: input.contratista.trim(),
         fecha_pedido: input.fecha_pedido,

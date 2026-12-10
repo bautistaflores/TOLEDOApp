@@ -7,10 +7,19 @@ export interface DatosExcel {
   codigo_id?: string | null;
   reserva: string;
   responsable_nombre: string;
+  numero_grafo?: string | null;
   almacen: Almacen;
   contratista: string;
   fecha_pedido: string; // YYYY-MM-DD
   items: PedidoItem[];
+}
+
+export function esValeriaVazquez(nombre: string): boolean {
+  const normalizado = nombre
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return normalizado.includes('valeria') && normalizado.includes('vazquez');
 }
 
 function formatearFechaAR(fechaISO: string): string {
@@ -74,20 +83,25 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   sheet.getRow(1).height = 44;
 
   // Insertar logo en D1
-  const logoBase64 = await cargarImagenBase64('/logo.jpg');
+  const logoBase64 = await cargarImagenBase64('/logo.png');
   if (logoBase64) {
     const logoId = workbook.addImage({
       base64: logoBase64,
-      extension: 'jpeg',
+      extension: 'png',
     });
     sheet.addImage(logoId, 'D1:D1');
   }
 
-  // Filas 2 a 6: Cabecera
+  // Cabecera dinámica (agrega "Numero de Grafo:" solo para Valeria, Vazquez)
   const fechaFormateada = formatearFechaAR(pedido.fecha_pedido);
+  const incluirGrafo = esValeriaVazquez(pedido.responsable_nombre);
+
   const metadata: [string, string][] = [
     ['Sector solicitante - Reserva :', pedido.reserva],
     ['Pedido por (responsable del sector):', pedido.responsable_nombre],
+    ...(incluirGrafo
+      ? ([['Numero de Grafo:', pedido.numero_grafo ?? '']] as [string, string][])
+      : []),
     ['Almacén de Origen (central / rural)', pedido.almacen],
     ['Contratista:', pedido.contratista],
     ['Fecha del pedido:', fechaFormateada],
@@ -114,9 +128,15 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     sheet.getRow(rowNum).height = 22;
   });
 
-  // Fila 7: En blanco si es PENDIENTE, o "ID:XXXXXXX" si ya tiene codigo_id
-  sheet.mergeCells('A7:D7');
-  const cellId = sheet.getCell('A7');
+  // Filas calculadas dinámicamente (7/8/9/10 normal, o 8/9/10/11 con Grafo)
+  const filaId = 2 + metadata.length;
+  const filaSubtitulo = filaId + 1;
+  const filaHeaders = filaId + 2;
+  const filaInicioItems = filaId + 3;
+
+  // Fila ID: En blanco si es PENDIENTE, o "ID:XXXXXXX" si ya tiene codigo_id
+  sheet.mergeCells(`A${filaId}:D${filaId}`);
+  const cellId = sheet.getCell(`A${filaId}`);
   const tieneId = Boolean(pedido.codigo_id);
   cellId.value = tieneId ? `ID:${pedido.codigo_id}` : '';
   cellId.font = {
@@ -127,25 +147,25 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   };
   cellId.alignment = { vertical: 'middle', horizontal: 'center' };
   ['A', 'B', 'C', 'D'].forEach((col) => {
-    sheet.getCell(`${col}7`).border = bordeFino;
+    sheet.getCell(`${col}${filaId}`).border = bordeFino;
   });
-  sheet.getRow(7).height = 32;
+  sheet.getRow(filaId).height = 32;
 
-  // Fila 8: Subtítulo
-  sheet.mergeCells('A8:D8');
-  const subtitulo = sheet.getCell('A8');
+  // Fila Subtítulo
+  sheet.mergeCells(`A${filaSubtitulo}:D${filaSubtitulo}`);
+  const subtitulo = sheet.getCell(`A${filaSubtitulo}`);
   subtitulo.value = 'DETALLE DE LOS MATERIALES SOLICITADOS PARA TRANSFERIR';
   subtitulo.font = { name: 'Arial', size: 11, bold: true };
   subtitulo.alignment = { vertical: 'middle', horizontal: 'center' };
   subtitulo.fill = grisFill;
   ['A', 'B', 'C', 'D'].forEach((col) => {
-    sheet.getCell(`${col}8`).border = bordeFino;
+    sheet.getCell(`${col}${filaSubtitulo}`).border = bordeFino;
   });
-  sheet.getRow(8).height = 24;
+  sheet.getRow(filaSubtitulo).height = 24;
 
-  // Fila 9: Encabezados de tabla
+  // Fila Encabezados de tabla
   const headers = ['MATRICULA', 'DESCRIPCION', 'U.M.', 'CANTIDAD'];
-  const headerRow = sheet.getRow(9);
+  const headerRow = sheet.getRow(filaHeaders);
   headerRow.height = 24;
   headers.forEach((texto, i) => {
     const cell = headerRow.getCell(i + 1);
@@ -156,11 +176,11 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     if (i === 1 || i === 2) cell.fill = grisFill;
   });
 
-  // Filas 10+: Materiales (mínimo 3 filas para mantener estética)
+  // Filas Materiales (mínimo 3 filas para mantener estética)
   const totalFilas = Math.max(pedido.items.length, 3);
   for (let i = 0; i < totalFilas; i++) {
     const item = pedido.items[i];
-    const row = sheet.getRow(10 + i);
+    const row = sheet.getRow(filaInicioItems + i);
     row.height = 21;
 
     const valores = item
@@ -182,7 +202,6 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-
   const nombreArchivo = generarNombreArchivoExcel({
     reserva: pedido.reserva,
     responsable_nombre: pedido.responsable_nombre,
