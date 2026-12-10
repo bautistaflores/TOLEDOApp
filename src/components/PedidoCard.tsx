@@ -13,10 +13,11 @@ import type { Pedido } from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
 import { ConfirmModal } from './ConfirmModal';
-import { ImageDown, Copy } from 'lucide-react'; // sumalos a tu import actual de lucide-react
+import { ImageDown, Copy, Printer } from 'lucide-react'; // sumalos a tu import actual de lucide-react
 import {
   copiarImagenPedido,
   descargarImagenPedido,
+  imprimirPedido
 } from '../lib/imageGenerator';
 
 interface Props {
@@ -154,6 +155,15 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
     } catch (err) {
       console.error(err);
       toast.error('No se pudo descargar la imagen');
+    }
+  }
+
+  async function handleImprimir() {
+    try {
+      await imprimirPedido(getDatosImagen());
+    } catch (err) {
+      console.error(err);
+      toast.error('No se pudo abrir la impresión');
     }
   }
 
@@ -300,6 +310,16 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
               >
                 <ImageDown className="w-3.5 h-3.5" />
                 Imagen
+              </button>
+
+              <button
+                type="button"
+                onClick={handleImprimir}
+                className="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                title="Imprimir planilla del pedido"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Imprimir
               </button>
             </div>
 

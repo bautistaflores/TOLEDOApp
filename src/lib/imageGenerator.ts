@@ -262,3 +262,66 @@ export async function copiarImagenPedido(pedido: DatosExcel): Promise<'copiado' 
   saveAs(blob, `Pedido_${sufijo}.png`);
   return 'descargado';
 }
+
+export async function imprimirPedido(pedido: DatosExcel) {
+  const blob = await generarBlobImagenPedido(pedido);
+  const url = URL.createObjectURL(blob);
+
+  // Limpia cualquier iframe de impresión anterior
+  const prevIframe = document.getElementById('toledo-print-frame');
+  if (prevIframe) prevIframe.remove();
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'toledo-print-frame';
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    URL.revokeObjectURL(url);
+    iframe.remove();
+    throw new Error('No se pudo abrir la vista de impresión');
+  }
+
+  doc.open();
+  doc.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Pedido ${pedido.codigo_id ? `ID ${pedido.codigo_id}` : pedido.reserva}</title>
+        <style>
+          @page { size: A4; margin: 10mm; }
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 0; background: #fff; }
+          img { width: 100%; height: auto; display: block; }
+        </style>
+      </head>
+      <body>
+        <img id="sheet-img" src="${url}" />
+      </body>
+    </html>
+  `);
+  doc.close();
+
+  const img = doc.getElementById('sheet-img') as HTMLImageElement | null;
+  if (!img) return;
+
+  img.onload = () => {
+    const win = iframe.contentWindow;
+    if (!win) return;
+
+    const limpiar = () => {
+      URL.revokeObjectURL(url);
+      iframe.remove();
+    };
+
+    win.onafterprint = limpiar;
+    win.focus();
+    win.print();
+  };
+}
