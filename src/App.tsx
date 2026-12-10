@@ -11,6 +11,7 @@ import { PedidoCard } from './components/PedidoCard';
 import { CatalogoView } from './components/CatalogoView';
 import { esMaterialExclusivo } from './lib/excelNaming';
 import type { CategoriaMaterial } from './types';
+import { incluyeNormalizado } from './lib/textUtils';
 
 type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
 type FiltroCategoria = 'TODOS' | CategoriaMaterial;
@@ -82,15 +83,14 @@ export default function App() {
     if (!coincideCategoria) return false;
     if (!busqueda.trim()) return true;
 
-    const q = busqueda.toLowerCase();
     return (
-      (p.codigo_id ?? '').toLowerCase().includes(q) ||
-      p.reserva.toLowerCase().includes(q) ||
-      p.responsable_nombre.toLowerCase().includes(q) ||
+      incluyeNormalizado(p.codigo_id, busqueda) ||
+      incluyeNormalizado(p.reserva, busqueda) ||
+      incluyeNormalizado(p.responsable_nombre, busqueda) ||
       p.pedido_items.some(
         (i) =>
-          i.descripcion.toLowerCase().includes(q) ||
-          i.matricula.toLowerCase().includes(q)
+          incluyeNormalizado(i.descripcion, busqueda) ||
+          incluyeNormalizado(i.matricula, busqueda)
       )
     );
   });

@@ -11,6 +11,7 @@ import type {
 import { pedidosService } from '../services/pedidosService';
 import { esValeriaVazquez, generarExcelTransferencia } from '../lib/excelGenerator';
 import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
+import { incluyeNormalizado } from '../lib/textUtils';
 
 interface Props {
   responsables: Responsable[];
@@ -71,12 +72,11 @@ export function NuevoPedidoForm({
     return cat === filtroCategoria;
   });
 
-  const termino = busquedaMaterial.trim().toLowerCase();
   const sugerencias = materialesPorCategoria.filter(
     (m) =>
-      !termino ||
-      m.descripcion.toLowerCase().includes(termino) ||
-      String(m.matricula).toLowerCase().includes(termino)
+      !busquedaMaterial.trim() ||
+      incluyeNormalizado(m.descripcion, busquedaMaterial) ||
+      incluyeNormalizado(m.matricula, busquedaMaterial)
   );
 
   const materialActual = materiales.find(

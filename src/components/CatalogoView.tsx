@@ -5,6 +5,7 @@ import { catalogosService } from '../services/catalogosService';
 import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
 import { ConfirmModal } from './ConfirmModal';
 import { ImportarMaterialesBar } from './ImportarMaterialesBar';
+import { incluyeNormalizado } from '../lib/textUtils';
 
 interface Props {
   materiales: MaterialCatalogo[];
@@ -151,26 +152,24 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     }
   }
 
-  const q = busqueda.trim().toLowerCase();
-
   const materialesFiltrados = materiales.filter((m) => {
     const cat = m.categoria ?? 'VARIOS';
     const coincideCategoria =
       filtroCategoria === 'TODOS' || cat === filtroCategoria;
     const coincideTexto =
-      !q ||
-      m.matricula.toLowerCase().includes(q) ||
-      m.descripcion.toLowerCase().includes(q) ||
-      m.um.toLowerCase().includes(q) ||
-      cat.toLowerCase().includes(q);
+      !busqueda.trim() ||
+      incluyeNormalizado(m.matricula, busqueda) ||
+      incluyeNormalizado(m.descripcion, busqueda) ||
+      incluyeNormalizado(m.um, busqueda) ||
+      incluyeNormalizado(cat, busqueda);
     return coincideCategoria && coincideTexto;
   });
 
   const responsablesFiltrados = responsables.filter(
     (r) =>
-      !q ||
-      r.nombre.toLowerCase().includes(q) ||
-      r.reserva_default.toLowerCase().includes(q)
+      !busqueda.trim() ||
+      incluyeNormalizado(r.nombre, busqueda) ||
+      incluyeNormalizado(r.reserva_default, busqueda)
   );
 
   return (
