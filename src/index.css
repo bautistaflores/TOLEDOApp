@@ -76,9 +76,9 @@ html.dark .border-slate-900 {
   border-color: #f1f5f9 !important;
 }
 
-html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #1e293b !important;
+.dark .divide-slate-200 > *,
+.dark .divide-slate-100 > * {
+  border-color: #334155 !important; /* usá el mismo color que tus otros bordes oscuros, ej. #1e293b o #334155 */
 }
 
 /* Inputs y selects */
