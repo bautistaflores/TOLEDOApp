@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 import { Lock } from 'lucide-react';
+import { ToledoLogo } from './ToledoLogo';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -28,14 +29,8 @@ export function Login() {
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
       <div className="bg-white w-full max-w-sm rounded-xl shadow-md border border-slate-200 p-6">
-        <div className="flex items-center gap-2 mb-6">
-          <div className="p-2 bg-slate-900 text-white rounded-lg">
-            <Lock className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">TOLEDO App</h1>
-            <p className="text-xs text-slate-500">Transferencia de Materiales</p>
-          </div>
+        <div className="flex justify-center pt-2 pb-6">
+          <ToledoLogo size="lg" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -226,7 +226,7 @@ export function NuevoPedidoForm({
     >
       <div>
         <h2 className="text-lg font-bold text-slate-900">
-          Nuevo Pedido de Transferencia
+          Nuevo Pedido
         </h2>
         <p className="text-sm text-slate-500">
           Al generar el Excel, el pedido pasará a <strong>Pendientes</strong> hasta que le carguen un ID.
@@ -330,7 +330,7 @@ export function NuevoPedidoForm({
       {/* Selector de materiales */}
       <div className="border-t border-slate-200 pt-5 space-y-3">
         <h3 className="text-sm font-semibold text-slate-800">
-          Materiales a transferir
+          Materiales a pedir
         </h3>
 
         {/* Filtro orientativo por categoría */}
