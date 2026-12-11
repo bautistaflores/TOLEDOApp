@@ -23,10 +23,16 @@ export const catalogosService = {
     return data ?? [];
   },
 
-  async crearResponsable(nombre: string, reserva_default: string): Promise<Responsable> {
+  async crearResponsable(
+    nombre: string,
+    reserva_default: string
+  ): Promise<Responsable> {
     const { data, error } = await supabase
       .from('responsables')
-      .insert({ nombre: nombre.trim(), reserva_default: reserva_default.trim() })
+      .insert({
+        nombre: nombre.trim(),
+        reserva_default: reserva_default.trim(),
+      })
       .select()
       .single();
 
@@ -41,7 +47,10 @@ export const catalogosService = {
   ): Promise<void> {
     const { error } = await supabase
       .from('responsables')
-      .update({ nombre: nombre.trim(), reserva_default: reserva_default.trim() })
+      .update({
+        nombre: nombre.trim(),
+        reserva_default: reserva_default.trim(),
+      })
       .eq('id', id);
 
     if (error) throw error;
@@ -56,8 +65,11 @@ export const catalogosService = {
     matricula: string,
     descripcion: string,
     um: string,
-    categoria: CategoriaMaterial
+    categoria: CategoriaMaterial,
+    reserva_default?: string | null
   ): Promise<MaterialCatalogo> {
+    const reservaLimpia = reserva_default?.trim() || null;
+
     const { data, error } = await supabase
       .from('materiales')
       .insert({
@@ -65,6 +77,7 @@ export const catalogosService = {
         descripcion: descripcion.trim().toUpperCase(),
         um: um.trim().toUpperCase(),
         categoria,
+        reserva_default: reservaLimpia,
       })
       .select()
       .single();
@@ -78,8 +91,11 @@ export const catalogosService = {
     matricula: string,
     descripcion: string,
     um: string,
-    categoria: CategoriaMaterial
+    categoria: CategoriaMaterial,
+    reserva_default?: string | null
   ): Promise<void> {
+    const reservaLimpia = reserva_default?.trim() || null;
+
     const { error } = await supabase
       .from('materiales')
       .update({
@@ -87,6 +103,7 @@ export const catalogosService = {
         descripcion: descripcion.trim().toUpperCase(),
         um: um.trim().toUpperCase(),
         categoria,
+        reserva_default: reservaLimpia,
       })
       .eq('id', id);
 
@@ -131,7 +148,9 @@ export const catalogosService = {
     const CHUNK_SIZE = 500;
     for (let i = 0; i < paraInsertar.length; i += CHUNK_SIZE) {
       const bloque = paraInsertar.slice(i, i + CHUNK_SIZE);
-      const { error: errInsert } = await supabase.from('materiales').insert(bloque);
+      const { error: errInsert } = await supabase
+        .from('materiales')
+        .insert(bloque);
       if (errInsert) throw errInsert;
     }
 

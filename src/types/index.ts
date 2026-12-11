@@ -19,6 +19,7 @@ export interface MaterialCatalogo {
   descripcion: string;
   um: string;
   categoria: CategoriaMaterial;
+  reserva_default?: string | null;
 }
 
 export interface PedidoItem {

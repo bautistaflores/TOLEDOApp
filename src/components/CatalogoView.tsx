@@ -32,7 +32,8 @@ const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
 export function CatalogoView({ materiales, responsables, onSaved }: Props) {
   const [subTab, setSubTab] = useState<'material' | 'responsable'>('material');
   const [busqueda, setBusqueda] = useState('');
-  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
+  const [filtroCategoria, setFiltroCategoria] =
+    useState<FiltroCategoria>('TODOS');
   const [loading, setLoading] = useState(false);
 
   // Estado Material
@@ -41,9 +42,12 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
   const [descripcion, setDescripcion] = useState('');
   const [um, setUm] = useState<'PZ' | 'MTS'>('PZ');
   const [categoria, setCategoria] = useState<CategoriaMaterial>('VARIOS');
+  const [reservaMaterial, setReservaMaterial] = useState('');
 
   // Estado Responsable
-  const [editResponsableId, setEditResponsableId] = useState<number | null>(null);
+  const [editResponsableId, setEditResponsableId] = useState<number | null>(
+    null
+  );
   const [nombre, setNombre] = useState('');
   const [reservaDefault, setReservaDefault] = useState('');
 
@@ -56,6 +60,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     setDescripcion('');
     setUm('PZ');
     setCategoria('VARIOS');
+    setReservaMaterial('');
   }
 
   function resetResponsableForm() {
@@ -70,6 +75,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     setDescripcion(m.descripcion);
     setUm(m.um === 'MTS' ? 'MTS' : 'PZ');
     setCategoria(m.categoria ?? 'VARIOS');
+    setReservaMaterial(m.reserva_default ?? '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -84,17 +90,27 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
     e.preventDefault();
     setLoading(true);
     try {
+      const reservaAEnviar =
+        categoria === 'MEDIDOR' ? reservaMaterial : null;
+
       if (editMaterialId !== null) {
         await catalogosService.actualizarMaterial(
           editMaterialId,
           matricula,
           descripcion,
           um,
-          categoria
+          categoria,
+          reservaAEnviar
         );
         toast.success('Material actualizado');
       } else {
-        await catalogosService.crearMaterial(matricula, descripcion, um, categoria);
+        await catalogosService.crearMaterial(
+          matricula,
+          descripcion,
+          um,
+          categoria,
+          reservaAEnviar
+        );
         toast.success('Material agregado al catálogo');
       }
       resetMaterialForm();
@@ -161,7 +177,8 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
       incluyeNormalizado(m.matricula, busqueda) ||
       incluyeNormalizado(m.descripcion, busqueda) ||
       incluyeNormalizado(m.um, busqueda) ||
-      incluyeNormalizado(cat, busqueda);
+      incluyeNormalizado(cat, busqueda) ||
+      incluyeNormalizado(m.reserva_default, busqueda);
     return coincideCategoria && coincideTexto;
   });
 
@@ -211,9 +228,13 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
             <>
               <form onSubmit={handleGuardarMaterial} className="space-y-3">
                 <h3 className="text-sm font-bold text-slate-800">
-                  {editMaterialId !== null ? 'Editar Material' : 'Agregar Nuevo Material'}
+                  {editMaterialId !== null
+                    ? 'Editar Material'
+                    : 'Agregar Nuevo Material'}
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+                {/* Fila 1: datos principales */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-2">
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Matrícula
@@ -227,7 +248,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     />
                   </div>
 
-                  <div className="md:col-span-4">
+                  <div className="md:col-span-5">
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Descripción
                     </label>
@@ -254,13 +275,19 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     </select>
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-3">
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Categoría
                     </label>
                     <select
                       value={categoria}
-                      onChange={(e) => setCategoria(e.target.value as CategoriaMaterial)}
+                      onChange={(e) => {
+                        const nuevaCat = e.target.value as CategoriaMaterial;
+                        setCategoria(nuevaCat);
+                        if (nuevaCat !== 'MEDIDOR') {
+                          setReservaMaterial('');
+                        }
+                      }}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                     >
                       <option value="VARIOS">Varios</option>
@@ -270,12 +297,38 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                       <option value="TAPA">Tapa</option>
                     </select>
                   </div>
+                </div>
 
-                  <div className="md:col-span-2 flex gap-2">
+                {/* Fila 2: Reserva (solo si es Medidor) + Botones */}
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
+                  {categoria === 'MEDIDOR' && (
+                    <div className="w-full sm:w-64">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Reserva predeterminada
+                      </label>
+                      <input
+                        value={reservaMaterial}
+                        onChange={(e) => setReservaMaterial(e.target.value)}
+                        placeholder="Ej: 74683"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 sm:ml-auto">
+                    {editMaterialId !== null && (
+                      <button
+                        type="button"
+                        onClick={resetMaterialForm}
+                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    )}
                     <button
                       type="submit"
                       disabled={loading}
-                      className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+                      className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer"
                     >
                       {editMaterialId !== null ? (
                         <>
@@ -289,15 +342,6 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                         </>
                       )}
                     </button>
-                    {editMaterialId !== null && (
-                      <button
-                        type="button"
-                        onClick={resetMaterialForm}
-                        className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg cursor-pointer"
-                      >
-                        Cancelar
-                      </button>
-                    )}
                   </div>
                 </div>
               </form>
@@ -336,11 +380,20 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
-                <div className="md:col-span-3 flex gap-2">
+                <div className="md:col-span-3 flex items-center justify-end gap-2">
+                  {editResponsableId !== null && (
+                    <button
+                      type="button"
+                      onClick={resetResponsableForm}
+                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition cursor-pointer shrink-0"
+                    >
+                      Cancelar
+                    </button>
+                  )}
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1 transition cursor-pointer"
                   >
                     {editResponsableId !== null ? (
                       <>
@@ -354,15 +407,6 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                       </>
                     )}
                   </button>
-                  {editResponsableId !== null && (
-                    <button
-                      type="button"
-                      onClick={resetResponsableForm}
-                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm rounded-lg cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                  )}
                 </div>
               </div>
             </form>
@@ -380,7 +424,7 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder={
               subTab === 'material'
-                ? 'Buscar por matrícula, descripción o categoría...'
+                ? 'Buscar por matrícula, descripción, categoría o reserva...'
                 : 'Buscar por responsable o número de reserva...'
             }
             className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
@@ -421,7 +465,10 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
               <tbody className="divide-y divide-slate-200">
                 {materialesFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                    <td
+                      colSpan={5}
+                      className="px-4 py-8 text-center text-slate-400"
+                    >
                       No se encontraron materiales.
                     </td>
                   </tr>
@@ -431,7 +478,16 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                       <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-700">
                         {m.matricula}
                       </td>
-                      <td className="px-4 py-2.5 text-slate-800">{m.descripcion}</td>
+                      <td className="px-4 py-2.5 text-slate-800">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{m.descripcion}</span>
+                          {m.reserva_default && (
+                            <span className="px-2 py-0.5 text-[11px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-semibold">
+                              Res: {m.reserva_default}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 py-2.5 text-center">
                         <span className="px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded font-medium">
                           {m.categoria ?? 'VARIOS'}
@@ -454,7 +510,9 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmTarget({ tipo: 'material', item: m })}
+                            onClick={() =>
+                              setConfirmTarget({ tipo: 'material', item: m })
+                            }
                             className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
                             title="Eliminar"
                           >
@@ -481,7 +539,10 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
               <tbody className="divide-y divide-slate-200">
                 {responsablesFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-slate-400">
+                    <td
+                      colSpan={3}
+                      className="px-4 py-8 text-center text-slate-400"
+                    >
                       No se encontraron responsables.
                     </td>
                   </tr>
@@ -507,7 +568,10 @@ export function CatalogoView({ materiales, responsables, onSaved }: Props) {
                           <button
                             type="button"
                             onClick={() =>
-                              setConfirmTarget({ tipo: 'responsable', item: r })
+                              setConfirmTarget({
+                                tipo: 'responsable',
+                                item: r,
+                              })
                             }
                             className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer"
                             title="Eliminar"

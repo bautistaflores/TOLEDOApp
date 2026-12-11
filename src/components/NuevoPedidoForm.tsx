@@ -45,6 +45,7 @@ export function NuevoPedidoForm({
 }: Props) {
   const [responsableNombre, setResponsableNombre] = useState('');
   const [reserva, setReserva] = useState('');
+  const [reservaDesdeMaterial, setReservaDesdeMaterial] = useState(false);
   const [almacen, setAlmacen] = useState<Almacen>('central');
   const [contratista, setContratista] = useState('TOLEDO');
   const [fechaPedido, setFechaPedido] = useState(getHoyISO());
@@ -115,19 +116,65 @@ export function NuevoPedidoForm({
     (m) => String(m.id) === materialIdSeleccionado
   );
 
+  // Busca si ya hay un ítem en el pedido con reserva propia (ej. un medidor/módem)
+  function getReservaPorMaterialEnPedido(
+    listaItems: PedidoItem[]
+  ): string | null {
+    for (const item of listaItems) {
+      const mat = materiales.find(
+        (m) => String(m.matricula).trim() === String(item.matricula).trim()
+      );
+      if (mat?.reserva_default?.trim()) {
+        return mat.reserva_default.trim();
+      }
+    }
+    return null;
+  }
+
+  function restaurarReservaResponsable() {
+    const resp = responsables.find((r) => r.nombre === responsableNombre);
+    setReserva(resp ? resp.reserva_default : '');
+    setReservaDesdeMaterial(false);
+  }
+
   function handleCambiarResponsable(nombre: string) {
     setResponsableNombre(nombre);
-    const encontrado = responsables.find((r) => r.nombre === nombre);
-    if (encontrado) {
-      setReserva(encontrado.reserva_default);
-    }
     setNumeroGrafo(esValeriaVazquez(nombre) ? '4034912' : '');
+
+    // Si ya hay un medidor con reserva propia cargado o seleccionado, no pisarla
+    const reservaMaterial =
+      getReservaPorMaterialEnPedido(items) ??
+      materialActual?.reserva_default?.trim() ??
+      null;
+
+    if (reservaMaterial) {
+      setReserva(reservaMaterial);
+      setReservaDesdeMaterial(true);
+      return;
+    }
+
+    const encontrado = responsables.find((r) => r.nombre === nombre);
+    setReserva(encontrado ? encontrado.reserva_default : '');
+    setReservaDesdeMaterial(false);
   }
 
   function handleSeleccionarMaterial(m: MaterialCatalogo) {
     setMaterialIdSeleccionado(String(m.id));
     setBusquedaMaterial(m.descripcion);
     setMostrarSugerencias(false);
+
+    if (m.reserva_default?.trim()) {
+      const nuevaReserva = m.reserva_default.trim();
+      setReservaDesdeMaterial(true);
+      if (nuevaReserva !== reserva.trim()) {
+        setReserva(nuevaReserva);
+        toast.info(`Reserva actualizada automáticamente a ${nuevaReserva}`);
+      }
+    } else if (reservaDesdeMaterial && !getReservaPorMaterialEnPedido(items)) {
+      // Venía de un medidor y cambió a un material sin reserva propia → vuelve a la del responsable
+      restaurarReservaResponsable();
+    }
+
     // Pasa foco directo a Cantidad y selecciona el número
     setTimeout(() => {
       cantidadRef.current?.focus();
@@ -206,6 +253,11 @@ export function NuevoPedidoForm({
       return;
     }
 
+    if (materialActual.reserva_default?.trim()) {
+      setReserva(materialActual.reserva_default.trim());
+      setReservaDesdeMaterial(true);
+    }
+
     const existente = items.find(
       (i) => String(i.matricula).trim() === matriculaNueva
     );
@@ -243,7 +295,13 @@ export function NuevoPedidoForm({
   }
 
   function handleQuitarItem(matricula: string) {
-    setItems((prev) => prev.filter((i) => i.matricula !== matricula));
+    const restantes = items.filter((i) => i.matricula !== matricula);
+    setItems(restantes);
+
+    // Si quitaste el medidor y no queda ningún material con reserva propia, restaura la del responsable
+    if (!getReservaPorMaterialEnPedido(restantes)) {
+      restaurarReservaResponsable();
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -290,6 +348,7 @@ export function NuevoPedidoForm({
       toast.success('Pedido creado en Pendientes y Excel descargado');
 
       setItems([]);
+      setReservaDesdeMaterial(false);
       setFechaPedido(getHoyISO());
       onPedidoCreado();
     } catch (err) {
@@ -342,7 +401,10 @@ export function NuevoPedidoForm({
             type="text"
             required
             value={reserva}
-            onChange={(e) => setReserva(e.target.value)}
+            onChange={(e) => {
+              setReserva(e.target.value);
+              setReservaDesdeMaterial(false);
+            }}
             placeholder="Ej: 74831"
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
@@ -431,6 +493,13 @@ export function NuevoPedidoForm({
                 setFiltroCategoria(cat.id);
                 setMaterialIdSeleccionado('');
                 setBusquedaMaterial('');
+                if (
+                  cat.id !== 'MEDIDOR' &&
+                  reservaDesdeMaterial &&
+                  !getReservaPorMaterialEnPedido(items)
+                ) {
+                  restaurarReservaResponsable();
+                }
                 setTimeout(() => inputBusquedaRef.current?.focus(), 0);
               }}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition cursor-pointer ${
@@ -496,6 +565,11 @@ export function NuevoPedidoForm({
                           {m.matricula}
                         </span>
                         <span className="text-slate-800">{m.descripcion}</span>
+                        {m.reserva_default && (
+                          <span className="ml-2 text-[11px] font-mono text-emerald-700">
+                            (Res: {m.reserva_default})
+                          </span>
+                        )}
                       </div>
                       <span className="shrink-0 px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">
                         {m.um}
