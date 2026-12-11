@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
-import { Lock } from 'lucide-react';
 import { ToledoLogo } from './ToledoLogo';
 
 export function Login() {
