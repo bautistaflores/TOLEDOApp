@@ -28,18 +28,33 @@ function formatearFechaAR(fechaISO: string): string {
   return `${Number(dia)}/${Number(mes)}/${anio}`;
 }
 
-async function cargarImagenBase64(ruta: string): Promise<string | null> {
+async function cargarImagenBase64(
+  ruta: string
+): Promise<{ base64: string; extension: 'png' | 'jpeg' } | null> {
   try {
     const res = await fetch(ruta);
     if (!res.ok) return null;
-    const blob = await res.blob();
 
-    return await new Promise<string>((resolve, reject) => {
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.startsWith('image/')) {
+      console.warn('No se encontró una imagen válida en', ruta);
+      return null;
+    }
+
+    const blob = await res.blob();
+    const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(reader.result as string);
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
+
+    const extension: 'png' | 'jpeg' =
+      contentType.includes('jpeg') || contentType.includes('jpg')
+        ? 'jpeg'
+        : 'png';
+
+    return { base64, extension };
   } catch (err) {
     console.warn('No se pudo cargar el logo:', err);
     return null;
@@ -82,14 +97,17 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
   });
   sheet.getRow(1).height = 44;
 
-  // Insertar logo en D1
-  const logoBase64 = await cargarImagenBase64('/logo.png');
-  if (logoBase64) {
+  // Insertar logo en D1 con tamaño explícito
+  const logoData = await cargarImagenBase64('/logo.jpg');
+  if (logoData) {
     const logoId = workbook.addImage({
-      base64: logoBase64,
-      extension: 'png',
+      base64: logoData.base64,
+      extension: logoData.extension,
     });
-    sheet.addImage(logoId, 'D1:D1');
+    sheet.addImage(logoId, {
+      tl: { col: 3.05, row: 0.1 },
+      ext: { width: 120, height: 48 },
+    });
   }
 
   // Cabecera dinámica (agrega "Numero de Grafo:" solo para Valeria, Vazquez)
