@@ -1,4 +1,10 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Plus, Trash2, FileSpreadsheet, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import type {
@@ -9,7 +15,10 @@ import type {
   Responsable,
 } from '../types';
 import { pedidosService } from '../services/pedidosService';
-import { esValeriaVazquez, generarExcelTransferencia } from '../lib/excelGenerator';
+import {
+  esValeriaVazquez,
+  generarExcelTransferencia,
+} from '../lib/excelGenerator';
 import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
 import { incluyeNormalizado } from '../lib/textUtils';
 
@@ -42,27 +51,48 @@ export function NuevoPedidoForm({
   const [numeroGrafo, setNumeroGrafo] = useState('');
   const mostrarGrafo = esValeriaVazquez(responsableNombre);
 
-  const [filtroCategoria, setFiltroCategoria] = useState<CategoriaMaterial>('VARIOS');
+  const [filtroCategoria, setFiltroCategoria] =
+    useState<CategoriaMaterial>('VARIOS');
   const [materialIdSeleccionado, setMaterialIdSeleccionado] = useState('');
   const [busquedaMaterial, setBusquedaMaterial] = useState('');
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+  const [indiceActivo, setIndiceActivo] = useState(0);
 
   const [cantidad, setCantidad] = useState('1');
   const [items, setItems] = useState<PedidoItem[]>([]);
   const [guardando, setGuardando] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const inputBusquedaRef = useRef<HTMLInputElement>(null);
+  const listaSugerenciasRef = useRef<HTMLDivElement>(null);
   const cantidadRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
         setMostrarSugerencias(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Cada vez que cambia la búsqueda o la categoría, vuelve a resaltar el primero
+  useEffect(() => {
+    setIndiceActivo(0);
+  }, [busquedaMaterial, filtroCategoria]);
+
+  // Mantiene visible el ítem resaltado si la lista tiene scroll
+  useEffect(() => {
+    if (!mostrarSugerencias) return;
+    const itemEl = listaSugerenciasRef.current?.querySelector(
+      `[data-index="${indiceActivo}"]`
+    );
+    itemEl?.scrollIntoView({ block: 'nearest' });
+  }, [indiceActivo, mostrarSugerencias]);
 
   const materialesPorCategoria = materiales.filter((m) => {
     const cat = m.categoria ?? 'VARIOS';
@@ -78,6 +108,8 @@ export function NuevoPedidoForm({
       incluyeNormalizado(m.descripcion, busquedaMaterial) ||
       incluyeNormalizado(m.matricula, busquedaMaterial)
   );
+
+  const sugerenciasVisibles = sugerencias.slice(0, 50);
 
   const materialActual = materiales.find(
     (m) => String(m.id) === materialIdSeleccionado
@@ -96,11 +128,49 @@ export function NuevoPedidoForm({
     setMaterialIdSeleccionado(String(m.id));
     setBusquedaMaterial(m.descripcion);
     setMostrarSugerencias(false);
-    // Pasa foco directo a Cantidad y selecciona el "1"
+    // Pasa foco directo a Cantidad y selecciona el número
     setTimeout(() => {
       cantidadRef.current?.focus();
       cantidadRef.current?.select();
     }, 0);
+  }
+
+  function handleKeyDownBusqueda(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!mostrarSugerencias) {
+        setMostrarSugerencias(true);
+        return;
+      }
+      if (sugerenciasVisibles.length === 0) return;
+      setIndiceActivo((prev) =>
+        prev < sugerenciasVisibles.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!mostrarSugerencias) {
+        setMostrarSugerencias(true);
+        return;
+      }
+      if (sugerenciasVisibles.length === 0) return;
+      setIndiceActivo((prev) =>
+        prev > 0 ? prev - 1 : sugerenciasVisibles.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (mostrarSugerencias && sugerenciasVisibles[indiceActivo]) {
+        handleSeleccionarMaterial(sugerenciasVisibles[indiceActivo]);
+      }
+    } else if (e.key === 'Escape') {
+      setMostrarSugerencias(false);
+    }
+  }
+
+  function handleKeyDownCantidad(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAgregarItem();
+    }
   }
 
   function handleAgregarItem() {
@@ -125,7 +195,11 @@ export function NuevoPedidoForm({
       (i) => String(i.matricula).trim() === matriculaNueva
     );
 
-    if (items.length > 0 && !esMismoMaterial && (nuevoEsExclusivo || yaHayExclusivo)) {
+    if (
+      items.length > 0 &&
+      !esMismoMaterial &&
+      (nuevoEsExclusivo || yaHayExclusivo)
+    ) {
       toast.error(
         'Los medidores y módems se piden por separado. No podés mezclarlos en un mismo pedido.'
       );
@@ -159,6 +233,13 @@ export function NuevoPedidoForm({
     setMaterialIdSeleccionado('');
     setBusquedaMaterial('');
     setCantidad('1');
+    setIndiceActivo(0);
+    setMostrarSugerencias(false);
+
+    // Vuelve el foco automático al buscador para cargar el siguiente material
+    setTimeout(() => {
+      inputBusquedaRef.current?.focus();
+    }, 0);
   }
 
   function handleQuitarItem(matricula: string) {
@@ -225,11 +306,10 @@ export function NuevoPedidoForm({
       className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6"
     >
       <div>
-        <h2 className="text-lg font-bold text-slate-900">
-          Nuevo Pedido
-        </h2>
+        <h2 className="text-lg font-bold text-slate-900">Nuevo Pedido</h2>
         <p className="text-sm text-slate-500">
-          Al generar el Excel, el pedido pasará a <strong>Pendientes</strong> hasta que le carguen un ID.
+          Al generar el Excel, el pedido pasará a <strong>Pendientes</strong>{' '}
+          hasta que le carguen un ID.
         </p>
       </div>
 
@@ -351,6 +431,7 @@ export function NuevoPedidoForm({
                 setFiltroCategoria(cat.id);
                 setMaterialIdSeleccionado('');
                 setBusquedaMaterial('');
+                setTimeout(() => inputBusquedaRef.current?.focus(), 0);
               }}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition cursor-pointer ${
                 filtroCategoria === cat.id
@@ -372,6 +453,7 @@ export function NuevoPedidoForm({
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
+                ref={inputBusquedaRef}
                 type="text"
                 value={busquedaMaterial}
                 onFocus={() => setMostrarSugerencias(true)}
@@ -380,32 +462,34 @@ export function NuevoPedidoForm({
                   setMaterialIdSeleccionado('');
                   setMostrarSugerencias(true);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && mostrarSugerencias) {
-                    e.preventDefault();
-                    if (sugerencias.length === 1) {
-                      handleSeleccionarMaterial(sugerencias[0]);
-                    }
-                  }
-                }}
+                onKeyDown={handleKeyDownBusqueda}
                 placeholder="Escribí descripción o matrícula..."
                 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
             </div>
 
             {mostrarSugerencias && (
-              <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-20 divide-y divide-slate-100">
-                {sugerencias.length === 0 ? (
+              <div
+                ref={listaSugerenciasRef}
+                className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-20 divide-y divide-slate-100"
+              >
+                {sugerenciasVisibles.length === 0 ? (
                   <div className="px-3 py-2.5 text-xs text-slate-400">
                     No hay materiales que coincidan en esta categoría.
                   </div>
                 ) : (
-                  sugerencias.slice(0, 50).map((m) => (
+                  sugerenciasVisibles.map((m, idx) => (
                     <button
                       key={m.id}
                       type="button"
+                      data-index={idx}
+                      onMouseEnter={() => setIndiceActivo(idx)}
                       onClick={() => handleSeleccionarMaterial(m)}
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 flex items-center justify-between gap-2 cursor-pointer"
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
+                        idx === indiceActivo
+                          ? 'bg-slate-200 text-slate-900 font-semibold'
+                          : 'hover:bg-slate-100 text-slate-700'
+                      }`}
                     >
                       <div className="min-w-0">
                         <span className="font-mono font-semibold text-slate-700 mr-2">
@@ -448,12 +532,7 @@ export function NuevoPedidoForm({
               value={cantidad}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setCantidad(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAgregarItem();
-                }
-              }}
+              onKeyDown={handleKeyDownCantidad}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
           </div>
@@ -486,7 +565,9 @@ export function NuevoPedidoForm({
               <tbody className="divide-y divide-slate-200">
                 {items.map((item) => (
                   <tr key={item.matricula}>
-                    <td className="px-3 py-2 font-mono text-xs">{item.matricula}</td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      {item.matricula}
+                    </td>
                     <td className="px-3 py-2">{item.descripcion}</td>
                     <td className="px-3 py-2 text-center">{item.um}</td>
                     <td className="px-3 py-2 text-right font-semibold">

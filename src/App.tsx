@@ -9,6 +9,8 @@ import {
   Sun,
   Monitor,
   Settings,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { UserSettingsModal } from './components/UserSettingsModal';
@@ -25,6 +27,8 @@ import { ToledoLogo } from './components/ToledoLogo';
 
 type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
 type FiltroCategoria = 'TODOS' | CategoriaMaterial;
+
+const RETIRADOS_POR_PAGINA = 12;
 
 const FILTROS_CATEGORIA: { id: FiltroCategoria; label: string }[] = [
   { id: 'TODOS', label: 'Todos' },
@@ -54,7 +58,9 @@ export default function App() {
 
   const [tab, setTab] = useState<Tab>('DISPONIBLE');
   const [busqueda, setBusqueda] = useState('');
-  const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('TODOS');
+  const [filtroCategoria, setFiltroCategoria] =
+    useState<FiltroCategoria>('TODOS');
+  const [paginaRetirados, setPaginaRetirados] = useState(1);
   const { theme, resolvedTheme, cycleTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -110,6 +116,20 @@ export default function App() {
       )
     );
   });
+
+  const totalPaginasRetirados = Math.max(
+    1,
+    Math.ceil(listaFiltrada.length / RETIRADOS_POR_PAGINA)
+  );
+  const paginaActual = Math.min(paginaRetirados, totalPaginasRetirados);
+
+  const listaVisible =
+    tab === 'RETIRADO'
+      ? listaFiltrada.slice(
+          (paginaActual - 1) * RETIRADOS_POR_PAGINA,
+          paginaActual * RETIRADOS_POR_PAGINA
+        )
+      : listaFiltrada;
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -228,7 +248,10 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setTab('RETIRADO')}
+              onClick={() => {
+                setTab('RETIRADO');
+                setPaginaRetirados(1);
+              }}
               className={`px-3 py-1.5 text-sm font-medium rounded-lg transition cursor-pointer ${
                 tab === 'RETIRADO'
                   ? 'bg-slate-900 text-white'
@@ -276,7 +299,10 @@ export default function App() {
               <input
                 type="text"
                 value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
+                onChange={(e) => {
+                  setBusqueda(e.target.value);
+                  setPaginaRetirados(1);
+                }}
                 placeholder="Buscar por ID, reserva, responsable o material..."
                 className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
@@ -288,7 +314,10 @@ export default function App() {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setFiltroCategoria(cat.id)}
+                  onClick={() => {
+                    setFiltroCategoria(cat.id);
+                    setPaginaRetirados(1);
+                  }}
                   className={`px-3 py-1 text-xs font-medium rounded-lg border transition cursor-pointer ${
                     filtroCategoria === cat.id
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -310,7 +339,7 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-3">
-                {listaFiltrada.map((pedido) => (
+                {listaVisible.map((pedido) => (
                   <PedidoCard
                     key={pedido.id}
                     pedido={pedido}
@@ -318,6 +347,53 @@ export default function App() {
                     onUpdated={recargarPedidos}
                   />
                 ))}
+
+                {tab === 'RETIRADO' && totalPaginasRetirados > 1 && (
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-xs text-slate-500">
+                      Mostrando {(paginaActual - 1) * RETIRADOS_POR_PAGINA + 1}–
+                      {Math.min(
+                        paginaActual * RETIRADOS_POR_PAGINA,
+                        listaFiltrada.length
+                      )}{' '}
+                      de {listaFiltrada.length} retirados
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={paginaActual <= 1}
+                        onClick={() => {
+                          setPaginaRetirados((p) => Math.max(1, p - 1));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Anterior
+                      </button>
+
+                      <span className="text-xs font-medium text-slate-600 px-1">
+                        {paginaActual} / {totalPaginasRetirados}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={paginaActual >= totalPaginasRetirados}
+                        onClick={() => {
+                          setPaginaRetirados((p) =>
+                            Math.min(totalPaginasRetirados, p + 1)
+                          );
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                      >
+                        Siguiente
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
