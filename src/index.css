@@ -115,3 +115,12 @@ html.dark .bg-red-100,
 html.dark .hover\:bg-red-50:hover {
   background-color: rgba(239, 68, 68, 0.15) !important;
 }
+
+/* Logo Ingeniería Toledo dinámico según tema */
+.toledo-brand {
+  color: #223145;
+}
+
+html.dark .toledo-brand {
+  color: #ffffff;
+}

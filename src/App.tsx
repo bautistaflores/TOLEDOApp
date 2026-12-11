@@ -21,6 +21,7 @@ import { CatalogoView } from './components/CatalogoView';
 import { esMaterialExclusivo } from './lib/excelNaming';
 import type { CategoriaMaterial } from './types';
 import { incluyeNormalizado } from './lib/textUtils';
+import { ToledoLogo } from './components/ToledoLogo';
 
 type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
 type FiltroCategoria = 'TODOS' | CategoriaMaterial;
@@ -120,13 +121,11 @@ export default function App() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setTab('DISPONIBLE')}
-              className="font-bold text-slate-900 cursor-pointer"
+              className="flex items-center cursor-pointer hover:opacity-90 transition"
+              title="Ir a Disponibles"
             >
-              TOLEDO App
+              <ToledoLogo />
             </button>
-            <span className="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              En vivo
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
