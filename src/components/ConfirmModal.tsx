@@ -4,8 +4,9 @@ interface Props {
   open: boolean;
   titulo: string;
   mensaje: string;
-  confirmText?: string;
   loading?: boolean;
+  confirmText?: string;
+  variant?: 'danger' | 'warning';
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -14,22 +15,31 @@ export function ConfirmModal({
   open,
   titulo,
   mensaje,
-  confirmText = 'Eliminar',
   loading = false,
+  confirmText = 'Eliminar',
+  variant = 'danger',
   onConfirm,
   onCancel,
 }: Props) {
   if (!open) return null;
 
+  const isWarning = variant === 'warning';
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-xl w-full max-w-sm shadow-xl border border-slate-200 p-5 space-y-4">
+      <div className="bg-white rounded-xl w-full max-w-md shadow-xl border border-slate-200 p-5 space-y-4">
         <div className="flex items-start gap-3">
-          <div className="p-2 bg-red-100 text-red-600 rounded-lg shrink-0">
+          <div
+            className={`p-2 rounded-lg shrink-0 ${
+              isWarning
+                ? 'bg-amber-100 text-amber-600'
+                : 'bg-red-100 text-red-600'
+            }`}
+          >
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-bold text-slate-900 text-base">{titulo}</h3>
+            <h3 className="font-bold text-slate-900">{titulo}</h3>
             <p className="text-sm text-slate-600">{mensaje}</p>
           </div>
         </div>
@@ -39,7 +49,7 @@ export function ConfirmModal({
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer"
+            className="px-4 py-2 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
           >
             Cancelar
           </button>
@@ -47,9 +57,13 @@ export function ConfirmModal({
             type="button"
             disabled={loading}
             onClick={onConfirm}
-            className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg transition cursor-pointer"
+            className={`px-4 py-2 text-sm font-medium text-white rounded-lg disabled:opacity-50 transition cursor-pointer ${
+              isWarning
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-red-600 hover:bg-red-700'
+            }`}
           >
-            {loading ? 'Eliminando...' : confirmText}
+            {loading ? 'Procesando...' : confirmText}
           </button>
         </div>
       </div>

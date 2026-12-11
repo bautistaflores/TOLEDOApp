@@ -7,18 +7,23 @@ import {
   Hash,
   User,
   Calendar,
+  ImageDown,
+  Copy,
+  Printer,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Pedido } from '../types';
 import { pedidosService } from '../services/pedidosService';
 import { generarExcelTransferencia } from '../lib/excelGenerator';
-import { ConfirmModal } from './ConfirmModal';
-import { ImageDown, Copy, Printer } from 'lucide-react'; // sumalos a tu import actual de lucide-react
 import {
   copiarImagenPedido,
   descargarImagenPedido,
-  imprimirPedido
+  imprimirPedido,
 } from '../lib/imageGenerator';
+import { ConfirmModal } from './ConfirmModal';
 
 interface Props {
   pedido: Pedido;
@@ -30,6 +35,25 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   const [codigoIdInput, setCodigoIdInput] = useState(pedido.codigo_id ?? '');
   const [procesando, setProcesando] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Edición de ID en pedidos disponibles
+  const [editandoId, setEditandoId] = useState(false);
+  const [nuevoIdInput, setNuevoIdInput] = useState(pedido.codigo_id ?? '');
+  const [confirmEditIdOpen, setConfirmEditIdOpen] = useState(false);
+
+  function getDatosPlanilla(codigoOverride?: string | null) {
+    return {
+      codigo_id:
+        codigoOverride !== undefined ? codigoOverride : pedido.codigo_id,
+      reserva: pedido.reserva,
+      responsable_nombre: pedido.responsable_nombre,
+      numero_grafo: pedido.numero_grafo,
+      almacen: pedido.almacen,
+      contratista: pedido.contratista,
+      fecha_pedido: pedido.fecha_pedido,
+      items: pedido.pedido_items,
+    };
+  }
 
   async function handleAsignarId() {
     const codigoLimpio = codigoIdInput.trim();
@@ -45,22 +69,60 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
         action: {
           label: 'Descargar Excel con ID',
           onClick: () => {
-            generarExcelTransferencia({
-              codigo_id: codigoLimpio,
-              reserva: pedido.reserva,
-              responsable_nombre: pedido.responsable_nombre,
-              numero_grafo: pedido.numero_grafo,
-              almacen: pedido.almacen,
-              contratista: pedido.contratista,
-              fecha_pedido: pedido.fecha_pedido,
-              items: pedido.pedido_items,
-            });
+            generarExcelTransferencia(getDatosPlanilla(codigoLimpio));
           },
         },
       });
       onUpdated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Error al asignar ID');
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  function handleIniciarEdicionId() {
+    setNuevoIdInput(pedido.codigo_id ?? '');
+    setEditandoId(true);
+  }
+
+  function handleCancelarEdicionId() {
+    setEditandoId(false);
+    setNuevoIdInput(pedido.codigo_id ?? '');
+  }
+
+  function handleSolicitarCambioId() {
+    const limpio = nuevoIdInput.trim();
+    if (!limpio) {
+      toast.error('El ID no puede quedar vacío');
+      return;
+    }
+    if (limpio === (pedido.codigo_id ?? '').trim()) {
+      setEditandoId(false);
+      return;
+    }
+    setConfirmEditIdOpen(true);
+  }
+
+  async function handleConfirmarCambioId() {
+    const limpio = nuevoIdInput.trim();
+    setProcesando(true);
+    try {
+      await pedidosService.actualizarId(pedido.id, limpio, userId);
+      setConfirmEditIdOpen(false);
+      setEditandoId(false);
+      toast.success(`ID actualizado a ${limpio}`, {
+        duration: 10000,
+        action: {
+          label: 'Descargar Excel actualizado',
+          onClick: () => {
+            generarExcelTransferencia(getDatosPlanilla(limpio));
+          },
+        },
+      });
+      onUpdated();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Error al actualizar ID');
     } finally {
       setProcesando(false);
     }
@@ -110,34 +172,12 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   }
 
   async function handleDescargarExcel() {
-    await generarExcelTransferencia({
-      codigo_id: pedido.codigo_id,
-      reserva: pedido.reserva,
-      responsable_nombre: pedido.responsable_nombre,
-      numero_grafo: pedido.numero_grafo,
-      almacen: pedido.almacen,
-      contratista: pedido.contratista,
-      fecha_pedido: pedido.fecha_pedido,
-      items: pedido.pedido_items,
-    });
-  }
-
-  function getDatosImagen() {
-    return {
-      codigo_id: pedido.codigo_id,
-      reserva: pedido.reserva,
-      responsable_nombre: pedido.responsable_nombre,
-      numero_grafo: pedido.numero_grafo,
-      almacen: pedido.almacen,
-      contratista: pedido.contratista,
-      fecha_pedido: pedido.fecha_pedido,
-      items: pedido.pedido_items,
-    };
+    await generarExcelTransferencia(getDatosPlanilla());
   }
 
   async function handleCopiarImagen() {
     try {
-      const resultado = await copiarImagenPedido(getDatosImagen());
+      const resultado = await copiarImagenPedido(getDatosPlanilla());
       if (resultado === 'copiado') {
         toast.success('Imagen copiada → pegala con Ctrl + V en WhatsApp');
       } else {
@@ -151,7 +191,7 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
 
   async function handleDescargarImagen() {
     try {
-      await descargarImagenPedido(getDatosImagen());
+      await descargarImagenPedido(getDatosPlanilla());
     } catch (err) {
       console.error(err);
       toast.error('No se pudo descargar la imagen');
@@ -160,7 +200,7 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
 
   async function handleImprimir() {
     try {
-      await imprimirPedido(getDatosImagen());
+      await imprimirPedido(getDatosPlanilla());
     } catch (err) {
       console.error(err);
       toast.error('No se pudo abrir la impresión');
@@ -176,7 +216,9 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   return (
     <div
       className={`bg-white rounded-xl border p-5 shadow-sm space-y-4 ${
-        pedido.estado === 'RETIRADO' ? 'border-slate-200 opacity-80' : 'border-slate-200'
+        pedido.estado === 'RETIRADO'
+          ? 'border-slate-200 opacity-80'
+          : 'border-slate-200'
       }`}
     >
       {/* Cabecera */}
@@ -190,10 +232,66 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
             >
               {pedido.estado}
             </span>
+
             {pedido.codigo_id ? (
-              <span className="text-base font-bold text-slate-900 font-mono">
-                ID: {pedido.codigo_id}
-              </span>
+              editandoId && pedido.estado === 'DISPONIBLE' ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="text-sm font-bold text-slate-700 font-mono">
+                    ID:
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={nuevoIdInput}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => setNuevoIdInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSolicitarCambioId();
+                      } else if (e.key === 'Escape') {
+                        handleCancelarEdicionId();
+                      }
+                    }}
+                    className="w-32 px-2 py-0.5 border border-slate-300 rounded-md text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSolicitarCambioId}
+                    disabled={procesando}
+                    className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                    title="Guardar nuevo ID"
+                  >
+                    <Check className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelarEdicionId}
+                    disabled={procesando}
+                    className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition cursor-pointer"
+                    title="Cancelar edición"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="text-base font-bold text-slate-900 font-mono">
+                    ID: {pedido.codigo_id}
+                  </span>
+                  {pedido.estado === 'DISPONIBLE' && (
+                    <button
+                      type="button"
+                      onClick={handleIniciarEdicionId}
+                      disabled={procesando}
+                      className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                      title="Editar ID del pedido"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )
             ) : (
               <span className="text-sm font-medium text-amber-700">
                 Sin ID asignado
@@ -203,8 +301,16 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
 
           <p className="text-sm text-slate-700">
             <strong>{pedido.responsable_nombre}</strong> · Reserva{' '}
-            <span className="font-mono font-semibold">{pedido.reserva}</span> ·
-            Almacén <span className="capitalize">{pedido.almacen}</span>
+            <span className="font-mono font-semibold">{pedido.reserva}</span>
+            {pedido.numero_grafo && (
+              <>
+                {' '}· Grafo{' '}
+                <span className="font-mono font-semibold">
+                  {pedido.numero_grafo}
+                </span>
+              </>
+            )}{' '}
+            · Almacén <span className="capitalize">{pedido.almacen}</span>
           </p>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -354,15 +460,30 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
         )}
       </div>
 
+      {/* Modal confirmar eliminación */}
       <ConfirmModal
         open={confirmDeleteOpen}
         titulo="Eliminar pedido"
         mensaje={`¿Seguro que querés eliminar el pedido ${
-          pedido.codigo_id ? `ID ${pedido.codigo_id}` : `de ${pedido.responsable_nombre}`
+          pedido.codigo_id
+            ? `ID ${pedido.codigo_id}`
+            : `de ${pedido.responsable_nombre}`
         } (Reserva ${pedido.reserva})? Esta acción no se puede deshacer.`}
         loading={procesando}
         onConfirm={handleEliminar}
         onCancel={() => setConfirmDeleteOpen(false)}
+      />
+
+      {/* Modal confirmar cambio de ID */}
+      <ConfirmModal
+        open={confirmEditIdOpen}
+        titulo="Modificar ID del pedido"
+        mensaje={`¿Estás seguro de cambiar el ID de "${pedido.codigo_id}" a "${nuevoIdInput.trim()}"? Este número identifica al pedido en el sistema y en la planilla.`}
+        confirmText="Modificar"
+        variant="warning"
+        loading={procesando}
+        onConfirm={handleConfirmarCambioId}
+        onCancel={() => setConfirmEditIdOpen(false)}
       />
     </div>
   );

@@ -83,6 +83,33 @@ export const pedidosService = {
     }
   },
 
+  async actualizarId(
+    pedidoId: string,
+    nuevoCodigoId: string,
+    userId: string
+  ): Promise<void> {
+    const codigoLimpio = nuevoCodigoId.trim();
+    if (!codigoLimpio) {
+      throw new Error('El ID no puede estar vacío');
+    }
+
+    const { error } = await supabase
+      .from('pedidos')
+      .update({
+        codigo_id: codigoLimpio,
+        actualizado_por: userId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', pedidoId);
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(`Ya existe otro pedido con el ID ${codigoLimpio}`);
+      }
+      throw error;
+    }
+  },
+
   async marcarRetirado(pedidoId: string, userId: string): Promise<void> {
     const now = new Date().toISOString();
     const { error } = await supabase
