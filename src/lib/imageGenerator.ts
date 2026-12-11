@@ -147,7 +147,7 @@ async function generarBlobImagenPedido(pedido: DatosExcel): Promise<Blob> {
   });
   dibujarCelda(colX[3], y, colWidths[3], hTitulo, { fill: '#FFFFFF' });
 
-  const logo = await cargarImagen('/logo.png');
+  const logo = await cargarImagen('/logo.jpg');
   if (logo) {
     const maxW = colWidths[3] - 12;
     const maxH = hTitulo - 10;
