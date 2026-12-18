@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
 
 interface Props {
@@ -25,8 +26,8 @@ export function ConfirmModal({
 
   const isWarning = variant === 'warning';
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]">
       <div className="bg-white rounded-xl w-full max-w-md shadow-xl border border-slate-200 p-5 space-y-4">
         <div className="flex items-start gap-3">
           <div
@@ -67,6 +68,7 @@ export function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

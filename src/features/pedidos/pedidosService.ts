@@ -1,6 +1,39 @@
 import { supabase } from '../../shared/lib/supabase';
 import type { NuevoPedidoInput, Pedido } from '../../shared/types';
 
+export interface CantidadRetiradaInput {
+  id?: number;
+  matricula: string;
+  cantidad_retirada: number;
+}
+
+async function persistirCantidadesRetiradas(
+  pedidoId: string,
+  items: CantidadRetiradaInput[]
+): Promise<void> {
+  for (const item of items) {
+    if (!Number.isFinite(item.cantidad_retirada) || item.cantidad_retirada < 0) {
+      throw new Error('Las cantidades retiradas deben ser mayores o iguales a 0');
+    }
+  }
+
+  await Promise.all(
+    items.map(async (item) => {
+      const baseQuery = supabase
+        .from('pedido_items')
+        .update({ cantidad_retirada: item.cantidad_retirada })
+        .eq('pedido_id', pedidoId);
+
+      const { error } =
+        item.id !== undefined
+          ? await baseQuery.eq('id', item.id)
+          : await baseQuery.eq('matricula', item.matricula);
+
+      if (error) throw error;
+    })
+  );
+}
+
 export const pedidosService = {
   async getAll(): Promise<Pedido[]> {
     const { data, error } = await supabase
@@ -11,7 +44,8 @@ export const pedidosService = {
         creador:perfiles!creado_por (nombre),
         actualizador:perfiles!actualizado_por (nombre)
       `)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id', { referencedTable: 'pedido_items', ascending: true });
 
     if (error) throw error;
     return (data as unknown as Pedido[]) ?? [];
@@ -110,13 +144,20 @@ export const pedidosService = {
     }
   },
 
-  async marcarRetirado(pedidoId: string, userId: string): Promise<void> {
+  async marcarRetirado(
+    pedidoId: string,
+    itemsRetirados: CantidadRetiradaInput[],
+    userId: string,
+    retiradoAtIso?: string
+  ): Promise<void> {
+    await persistirCantidadesRetiradas(pedidoId, itemsRetirados);
+
     const now = new Date().toISOString();
     const { error } = await supabase
       .from('pedidos')
       .update({
         estado: 'RETIRADO',
-        retirado_at: now,
+        retirado_at: retiradoAtIso ?? now,
         actualizado_por: userId,
         updated_at: now,
       })
@@ -125,7 +166,43 @@ export const pedidosService = {
     if (error) throw error;
   },
 
+  async actualizarCantidadesRetiradas(
+    pedidoId: string,
+    itemsActualizados: CantidadRetiradaInput[],
+    userId: string,
+    retiradoAtIso?: string
+  ): Promise<void> {
+    await persistirCantidadesRetiradas(pedidoId, itemsActualizados);
+
+    const updateData: {
+      actualizado_por: string;
+      updated_at: string;
+      retirado_at?: string;
+    } = {
+      actualizado_por: userId,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (retiradoAtIso) {
+      updateData.retirado_at = retiradoAtIso;
+    }
+
+    const { error } = await supabase
+      .from('pedidos')
+      .update(updateData)
+      .eq('id', pedidoId);
+
+    if (error) throw error;
+  },
+
   async volverADisponible(pedidoId: string, userId: string): Promise<void> {
+    const { error: itemsError } = await supabase
+      .from('pedido_items')
+      .update({ cantidad_retirada: null })
+      .eq('pedido_id', pedidoId);
+
+    if (itemsError) throw itemsError;
+
     const { error } = await supabase
       .from('pedidos')
       .update({

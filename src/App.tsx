@@ -151,7 +151,15 @@ export default function App() {
 
   const pendientes = pedidos.filter((p) => p.estado === 'PENDIENTE');
   const disponibles = pedidos.filter((p) => p.estado === 'DISPONIBLE');
-  const retirados = pedidos.filter((p) => p.estado === 'RETIRADO');
+  const retirados = pedidos
+    .filter((p) => p.estado === 'RETIRADO')
+    .sort((a, b) => {
+      const fechaA =
+        Date.parse(a.retirado_at ?? a.created_at ?? a.fecha_pedido) || 0;
+      const fechaB =
+        Date.parse(b.retirado_at ?? b.created_at ?? b.fecha_pedido) || 0;
+      return fechaB - fechaA;
+    });
 
   const listaActiva =
     tab === 'PENDIENTE'

@@ -29,6 +29,7 @@ export interface PedidoItem {
   descripcion: string;
   um: string;
   cantidad: number;
+  cantidad_retirada?: number | null;
   categoria?: CategoriaMaterial;
 }
 

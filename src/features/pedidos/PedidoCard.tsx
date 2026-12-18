@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Pedido } from '../../shared/types';
-import { pedidosService } from './pedidosService';
+import {
+  pedidosService,
+  type CantidadRetiradaInput,
+} from './pedidosService';
 import { generarExcelTransferencia } from './excelGenerator';
 import {
   copiarImagenPedido,
@@ -24,6 +27,11 @@ import {
   imprimirPedido,
 } from './imageGenerator';
 import { ConfirmModal } from '../../shared/components/ConfirmModal';
+import { RetiroModal } from './RetiroModal';
+import {
+  getBadgeDiferenciaPedido,
+  getTipoDiferenciaItem,
+} from './retiroUtils';
 
 interface Props {
   pedido: Pedido;
@@ -35,6 +43,10 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
   const [codigoIdInput, setCodigoIdInput] = useState(pedido.codigo_id ?? '');
   const [procesando, setProcesando] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
+  const [retiroModalModo, setRetiroModalModo] = useState<
+    'retirar' | 'editar' | null
+  >(null);
 
   // Edición de ID en pedidos disponibles
   const [editandoId, setEditandoId] = useState(false);
@@ -128,15 +140,53 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
     }
   }
 
-  async function handleMarcarRetirado() {
+  async function handleConfirmarRetiroModal(
+    itemsRetirados: CantidadRetiradaInput[],
+    retiradoAtIso: string
+  ) {
+    if (!retiroModalModo) return;
     setProcesando(true);
     try {
-      await pedidosService.marcarRetirado(pedido.id, userId);
-      toast.success(`Pedido ID ${pedido.codigo_id} marcado como Retirado`);
+      const huboDiferencias = pedido.pedido_items.some((item, idx) => {
+        const actualizado = itemsRetirados[idx];
+        return (
+          actualizado &&
+          Number(actualizado.cantidad_retirada) !== Number(item.cantidad)
+        );
+      });
+
+      if (retiroModalModo === 'retirar') {
+        await pedidosService.marcarRetirado(
+          pedido.id,
+          itemsRetirados,
+          userId,
+          retiradoAtIso
+        );
+        toast.success(
+          huboDiferencias
+            ? `Pedido ID ${pedido.codigo_id} retirado con diferencias`
+            : `Pedido ID ${pedido.codigo_id} marcado como Retirado`
+        );
+      } else {
+        const cambioFecha = retiradoAtIso !== pedido.retirado_at;
+        await pedidosService.actualizarCantidadesRetiradas(
+          pedido.id,
+          itemsRetirados,
+          userId,
+          cambioFecha ? retiradoAtIso : undefined
+        );
+        toast.success('Retiro actualizado');
+      }
+
+      setRetiroModalModo(null);
       onUpdated();
     } catch (err) {
       console.error(err);
-      toast.error('Error al actualizar estado');
+      toast.error(
+        retiroModalModo === 'retirar'
+          ? 'Error al registrar el retiro'
+          : 'Error al actualizar el retiro'
+      );
     } finally {
       setProcesando(false);
     }
@@ -146,6 +196,7 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
     setProcesando(true);
     try {
       await pedidosService.volverADisponible(pedido.id, userId);
+      setConfirmRevertOpen(false);
       toast.success('Pedido devuelto a Disponibles');
       onUpdated();
     } catch (err) {
@@ -213,11 +264,19 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
     RETIRADO: 'bg-slate-200 text-slate-600 border-slate-300',
   };
 
+  const esRetirado = pedido.estado === 'RETIRADO';
+  const badgeDiferencia = esRetirado
+    ? getBadgeDiferenciaPedido(pedido.pedido_items)
+    : null;
+  const tieneDiferencias = badgeDiferencia !== null;
+
   return (
     <div
       className={`bg-white rounded-xl border p-5 shadow-sm space-y-4 ${
-        pedido.estado === 'RETIRADO'
-          ? 'border-slate-200 opacity-80'
+        esRetirado
+          ? tieneDiferencias
+            ? 'border-slate-200 border-l-4 border-l-amber-500'
+            : 'border-slate-200 opacity-80'
           : 'border-slate-200'
       }`}
     >
@@ -232,6 +291,12 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
             >
               {pedido.estado}
             </span>
+
+            {badgeDiferencia && (
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-amber-100 text-amber-800 border-amber-200">
+                {badgeDiferencia}
+              </span>
+            )}
 
             {pedido.codigo_id ? (
               editandoId && pedido.estado === 'DISPONIBLE' ? (
@@ -352,23 +417,62 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
       </div>
 
       {/* Lista compacta de materiales */}
-      <div className="bg-slate-50 rounded-lg border border-slate-200 divide-y divide-slate-200 text-xs">
-        {pedido.pedido_items.map((item, idx) => (
-          <div
-            key={`${item.matricula}-${idx}`}
-            className="px-3 py-2 flex items-center justify-between gap-2"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-mono text-slate-500 shrink-0">
-                {item.matricula}
-              </span>
-              <span className="text-slate-800 truncate">{item.descripcion}</span>
+      <div className="bg-slate-50 rounded-lg border border-slate-200 divide-y divide-slate-200 text-xs overflow-hidden">
+        {pedido.pedido_items.map((item, idx) => {
+          const tipoDiff = esRetirado ? getTipoDiferenciaItem(item) : 'igual';
+          const rowBg =
+            tipoDiff === 'sin_entrega'
+              ? 'bg-red-50'
+              : tipoDiff === 'parcial'
+              ? 'bg-amber-50'
+              : tipoDiff === 'excedente'
+              ? 'bg-sky-50'
+              : '';
+
+          return (
+            <div
+              key={item.id ?? `${item.matricula}-${idx}`}
+              className={`px-3 py-2 flex items-center justify-between gap-2 ${rowBg}`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-slate-500 shrink-0">
+                  {item.matricula}
+                </span>
+                <span className="text-slate-800 truncate">
+                  {item.descripcion}
+                </span>
+              </div>
+
+              {tipoDiff === 'igual' ? (
+                <span className="font-semibold text-slate-900 shrink-0">
+                  {item.cantidad} {item.um}
+                </span>
+              ) : (
+                <div className="flex items-center gap-2 shrink-0">
+                  {tipoDiff === 'sin_entrega' && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200">
+                      Sin entrega
+                    </span>
+                  )}
+                  <span className="text-slate-400 line-through">
+                    {item.cantidad}
+                  </span>
+                  <span
+                    className={`font-bold ${
+                      tipoDiff === 'sin_entrega'
+                        ? 'text-red-600'
+                        : tipoDiff === 'excedente'
+                        ? 'text-sky-700'
+                        : 'text-amber-700'
+                    }`}
+                  >
+                    {item.cantidad_retirada} {item.um}
+                  </span>
+                </div>
+              )}
             </div>
-            <span className="font-semibold text-slate-900 shrink-0">
-              {item.cantidad} {item.um}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Acciones según estado */}
@@ -430,7 +534,8 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
             </div>
 
             <button
-              onClick={handleMarcarRetirado}
+              type="button"
+              onClick={() => setRetiroModalModo('retirar')}
               disabled={procesando}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition cursor-pointer"
             >
@@ -441,21 +546,33 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
         )}
 
         {pedido.estado === 'RETIRADO' && (
-          <div className="w-full flex items-center justify-between text-xs text-slate-500">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
               Retirado el{' '}
               {pedido.retirado_at
                 ? new Date(pedido.retirado_at).toLocaleString('es-AR')
                 : '-'}
             </span>
-            <button
-              onClick={handleVolverDisponible}
-              disabled={procesando}
-              className="text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Volver a Disponible
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setRetiroModalModo('editar')}
+                disabled={procesando}
+                className="text-slate-600 hover:text-slate-900 flex items-center gap-1 transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Editar retiro
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRevertOpen(true)}
+                disabled={procesando}
+                className="text-slate-600 hover:text-slate-900 flex items-center gap-1 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Volver a Disponible
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -485,6 +602,38 @@ export function PedidoCard({ pedido, userId, onUpdated }: Props) {
         onConfirm={handleConfirmarCambioId}
         onCancel={() => setConfirmEditIdOpen(false)}
       />
+
+      {/* Modal confirmar volver a disponible */}
+      <ConfirmModal
+        open={confirmRevertOpen}
+        titulo="¿Volver pedido a Disponible?"
+        mensaje={`¿Seguro que querés volver a Disponible el pedido ${
+          pedido.codigo_id
+            ? `ID ${pedido.codigo_id} (${pedido.responsable_nombre})`
+            : `de ${pedido.responsable_nombre}`
+        }? Se perderán la fecha de retiro y las cantidades reales retiradas cargadas${
+          tieneDiferencias
+            ? ', incluyendo las diferencias registradas en este retiro parcial'
+            : ''
+        }.`}
+        confirmText="Volver a Disponible"
+        variant="warning"
+        loading={procesando}
+        onConfirm={handleVolverDisponible}
+        onCancel={() => setConfirmRevertOpen(false)}
+      />
+
+      {/* Modal confirmar / editar retiro */}
+      {retiroModalModo && (
+        <RetiroModal
+          open
+          modo={retiroModalModo}
+          pedido={pedido}
+          loading={procesando}
+          onConfirm={handleConfirmarRetiroModal}
+          onCancel={() => setRetiroModalModo(null)}
+        />
+      )}
     </div>
   );
 }
