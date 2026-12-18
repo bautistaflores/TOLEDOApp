@@ -1,12 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
-import type { Perfil } from '../types';
+import { supabase } from '../../shared/lib/supabase';
+import type { Perfil } from '../../shared/types';
 
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const cargarPerfil = useCallback(async (userId: string) => {
+    const { data } = await supabase
+      .from('perfiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+
+    if (data) setPerfil(data);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -31,18 +42,7 @@ export function useAuth() {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
-
-  async function cargarPerfil(userId: string) {
-    const { data } = await supabase
-      .from('perfiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-
-    if (data) setPerfil(data);
-    setLoading(false);
-  }
+  }, [cargarPerfil]);
 
   async function signOut() {
     await supabase.auth.signOut();

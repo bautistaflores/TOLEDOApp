@@ -1,4 +1,4 @@
-import type { CategoriaMaterial, PedidoItem } from '../types';
+import type { CategoriaMaterial, PedidoItem } from '../../shared/types';
 
 /**
  * Mapa de matrícula -> segmento [sector/tipo de material] para medidores/módems.

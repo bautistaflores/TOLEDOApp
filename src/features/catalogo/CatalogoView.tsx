@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Pencil, Trash2, Check, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { catalogosService } from '../services/catalogosService';
-import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
-import { ConfirmModal } from './ConfirmModal';
+import { catalogosService } from './catalogosService';
+import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../../shared/types';
+import { ConfirmModal } from '../../shared/components/ConfirmModal';
 import { ImportarMaterialesBar } from './ImportarMaterialesBar';
-import { incluyeNormalizado } from '../lib/textUtils';
+import { incluyeNormalizado } from '../../shared/lib/textUtils';
 
 interface Props {
   materiales: MaterialCatalogo[];

@@ -13,14 +13,14 @@ import type {
   MaterialCatalogo,
   PedidoItem,
   Responsable,
-} from '../types';
-import { pedidosService } from '../services/pedidosService';
+} from '../../shared/types';
+import { pedidosService } from './pedidosService';
 import {
   esValeriaVazquez,
   generarExcelTransferencia,
-} from '../lib/excelGenerator';
-import { esMaterialExclusivo, tieneMezclaInvalida } from '../lib/excelNaming';
-import { incluyeNormalizado } from '../lib/textUtils';
+} from './excelGenerator';
+import { esMaterialExclusivo, tieneMezclaInvalida } from './excelNaming';
+import { incluyeNormalizado } from '../../shared/lib/textUtils';
 
 interface Props {
   responsables: Responsable[];
@@ -80,11 +80,6 @@ export function NuevoPedidoForm({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Cada vez que cambia la búsqueda o la categoría, vuelve a resaltar el primero
-  useEffect(() => {
-    setIndiceActivo(0);
-  }, [busquedaMaterial, filtroCategoria]);
 
   // Mantiene visible el ítem resaltado si la lista tiene scroll
   useEffect(() => {
@@ -161,6 +156,7 @@ export function NuevoPedidoForm({
   function handleSeleccionarMaterial(m: MaterialCatalogo) {
     setMaterialIdSeleccionado(String(m.id));
     setBusquedaMaterial(m.descripcion);
+    setIndiceActivo(0);
     setMostrarSugerencias(false);
 
     if (m.reserva_default?.trim()) {
@@ -493,6 +489,7 @@ export function NuevoPedidoForm({
                 setFiltroCategoria(cat.id);
                 setMaterialIdSeleccionado('');
                 setBusquedaMaterial('');
+                setIndiceActivo(0);
                 if (
                   cat.id !== 'MEDIDOR' &&
                   reservaDesdeMaterial &&
@@ -529,6 +526,7 @@ export function NuevoPedidoForm({
                 onChange={(e) => {
                   setBusquedaMaterial(e.target.value);
                   setMaterialIdSeleccionado('');
+                  setIndiceActivo(0);
                   setMostrarSugerencias(true);
                 }}
                 onKeyDown={handleKeyDownBusqueda}

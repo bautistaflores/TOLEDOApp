@@ -15,15 +15,15 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Pedido } from '../types';
-import { pedidosService } from '../services/pedidosService';
-import { generarExcelTransferencia } from '../lib/excelGenerator';
+import type { Pedido } from '../../shared/types';
+import { pedidosService } from './pedidosService';
+import { generarExcelTransferencia } from './excelGenerator';
 import {
   copiarImagenPedido,
   descargarImagenPedido,
   imprimirPedido,
-} from '../lib/imageGenerator';
-import { ConfirmModal } from './ConfirmModal';
+} from './imageGenerator';
+import { ConfirmModal } from '../../shared/components/ConfirmModal';
 
 interface Props {
   pedido: Pedido;

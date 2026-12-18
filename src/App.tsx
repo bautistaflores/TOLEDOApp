@@ -14,18 +14,18 @@ import {
   ChevronDown,
   Check,
 } from 'lucide-react';
-import { useTheme } from './hooks/useTheme';
-import { UserSettingsModal } from './components/UserSettingsModal';
-import { useAuth } from './hooks/useAuth';
-import { usePedidos } from './hooks/usePedidos';
-import { Login } from './components/Login';
-import { NuevoPedidoForm } from './components/NuevoPedidoForm';
-import { PedidoCard } from './components/PedidoCard';
-import { CatalogoView } from './components/CatalogoView';
-import { esMaterialExclusivo } from './lib/excelNaming';
-import type { CategoriaMaterial } from './types';
-import { incluyeNormalizado } from './lib/textUtils';
-import { ToledoLogo } from './components/ToledoLogo';
+import { useTheme } from './shared/hooks/useTheme';
+import { UserSettingsModal } from './features/auth/UserSettingsModal';
+import { useAuth } from './features/auth/useAuth';
+import { usePedidos } from './features/pedidos/usePedidos';
+import { Login } from './features/auth/Login';
+import { NuevoPedidoForm } from './features/pedidos/NuevoPedidoForm';
+import { PedidoCard } from './features/pedidos/PedidoCard';
+import { CatalogoView } from './features/catalogo/CatalogoView';
+import { esMaterialExclusivo } from './features/pedidos/excelNaming';
+import type { CategoriaMaterial } from './shared/types';
+import { incluyeNormalizado } from './shared/lib/textUtils';
+import { ToledoLogo } from './shared/components/ToledoLogo';
 
 type Tab = 'NUEVO' | 'PENDIENTE' | 'DISPONIBLE' | 'RETIRADO' | 'CATALOGO';
 type SeccionId = 'PEDIDOS' | 'CATALOGO';

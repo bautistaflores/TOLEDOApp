@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { X, User, Lock, Check, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '../lib/supabase';
+import { supabase } from '../../shared/lib/supabase';
 
 interface Props {
   open: boolean;

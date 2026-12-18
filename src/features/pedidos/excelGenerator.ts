@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-import type { PedidoItem, Almacen } from '../types';
+import type { PedidoItem, Almacen } from '../../shared/types';
 import { generarNombreArchivoExcel } from './excelNaming';
 
 export interface DatosExcel {

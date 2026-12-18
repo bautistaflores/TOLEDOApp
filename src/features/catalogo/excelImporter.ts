@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-import type { CategoriaMaterial } from '../types';
+import type { CategoriaMaterial } from '../../shared/types';
 
 export interface MaterialImportado {
   matricula: string;

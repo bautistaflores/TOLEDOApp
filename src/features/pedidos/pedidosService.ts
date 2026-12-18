@@ -1,5 +1,5 @@
-import { supabase } from '../lib/supabase';
-import type { NuevoPedidoInput, Pedido } from '../types';
+import { supabase } from '../../shared/lib/supabase';
+import type { NuevoPedidoInput, Pedido } from '../../shared/types';
 
 export const pedidosService = {
   async getAll(): Promise<Pedido[]> {

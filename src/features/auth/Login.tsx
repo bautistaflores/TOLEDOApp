@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase } from '../../shared/lib/supabase';
 import { toast } from 'sonner';
-import { ToledoLogo } from './ToledoLogo';
+import { ToledoLogo } from '../../shared/components/ToledoLogo';
 
 export function Login() {
   const [email, setEmail] = useState('');

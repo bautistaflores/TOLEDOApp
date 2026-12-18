@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import {
   descargarPlantillaMateriales,
   parsearExcelMateriales,
-} from '../lib/excelImporter';
-import { catalogosService } from '../services/catalogosService';
+} from './excelImporter';
+import { catalogosService } from './catalogosService';
 
 interface Props {
   onImported: () => void;

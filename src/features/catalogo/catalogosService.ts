@@ -1,6 +1,6 @@
-import { supabase } from '../lib/supabase';
-import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../types';
-import type { MaterialImportado } from '../lib/excelImporter';
+import { supabase } from '../../shared/lib/supabase';
+import type { CategoriaMaterial, MaterialCatalogo, Responsable } from '../../shared/types';
+import type { MaterialImportado } from './excelImporter';
 
 export const catalogosService = {
   async getResponsables(): Promise<Responsable[]> {
