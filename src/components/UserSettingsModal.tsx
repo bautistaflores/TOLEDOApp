@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { X, User, Lock, Check } from 'lucide-react';
+import { X, User, Lock, Check, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
 
@@ -10,6 +10,7 @@ interface Props {
   nombreActual: string;
   onClose: () => void;
   onNombreActualizado: (nuevoNombre: string) => void;
+  onSignOut: () => void | Promise<void>;
 }
 
 export function UserSettingsModal({
@@ -19,6 +20,7 @@ export function UserSettingsModal({
   nombreActual,
   onClose,
   onNombreActualizado,
+  onSignOut,
 }: Props) {
   const [nombre, setNombre] = useState(nombreActual);
   const [guardandoNombre, setGuardandoNombre] = useState(false);
@@ -83,6 +85,11 @@ export function UserSettingsModal({
     } finally {
       setGuardandoPassword(false);
     }
+  }
+
+  async function handleSignOut() {
+    onClose();
+    await onSignOut();
   }
 
   return (
@@ -180,6 +187,17 @@ export function UserSettingsModal({
               {guardandoPassword ? 'Actualizando...' : 'Actualizar contraseña'}
             </button>
           </form>
+        </div>
+
+        <div className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full py-2 px-3 text-sm font-medium text-red-600 border border-red-200 hover:bg-red-50 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Cerrar sesión
+          </button>
         </div>
       </div>
     </div>

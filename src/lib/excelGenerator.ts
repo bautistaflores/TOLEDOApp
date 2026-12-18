@@ -23,9 +23,10 @@ export function esValeriaVazquez(nombre: string): boolean {
 }
 
 function formatearFechaAR(fechaISO: string): string {
-  const [anio, mes, dia] = fechaISO.split('-');
+  const soloFecha = fechaISO.trim().slice(0, 10);
+  const [anio, mes, dia] = soloFecha.split('-');
   if (!anio || !mes || !dia) return fechaISO;
-  return `${Number(dia)}/${Number(mes)}/${anio}`;
+  return `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}/${anio}`;
 }
 
 async function cargarImagenBase64(
@@ -137,6 +138,9 @@ export async function generarExcelTransferencia(pedido: DatosExcel) {
     sheet.mergeCells(`B${rowNum}:D${rowNum}`);
     const cellValor = sheet.getCell(`B${rowNum}`);
     cellValor.value = valor;
+    if (label === 'Fecha del pedido:') {
+      cellValor.numFmt = '@';
+    }
     cellValor.font = { name: 'Arial', size: 11 };
     cellValor.alignment = { vertical: 'middle', horizontal: 'left' };
 

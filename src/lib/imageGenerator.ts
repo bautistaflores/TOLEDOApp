@@ -295,14 +295,38 @@ export async function imprimirPedido(pedido: DatosExcel) {
       <head>
         <title>Pedido ${pedido.codigo_id ? `ID ${pedido.codigo_id}` : pedido.reserva}</title>
         <style>
-          @page { size: A4; margin: 10mm; }
-          * { box-sizing: border-box; }
-          body { margin: 0; padding: 0; background: #fff; }
-          img { width: 100%; height: auto; display: block; }
+          @page { size: landscape; margin: 8mm; }
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #fff;
+          }
+          .print-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+          }
         </style>
       </head>
       <body>
-        <img id="sheet-img" src="${url}" />
+        <div class="print-container">
+          <img id="sheet-img" src="${url}" />
+        </div>
       </body>
     </html>
   `);

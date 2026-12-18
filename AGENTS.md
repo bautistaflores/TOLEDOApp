@@ -8,7 +8,7 @@ Guía permanente para agentes y asistentes de desarrollo que trabajen en **TOLED
 
 Aplicación web SPA para la gestión de pedidos de transferencia de materiales para contratistas (creación de pedidos, seguimiento de estados, administración de catálogos de materiales/responsables, importación masiva desde Excel y exportación a `.xlsx`, imagen o impresión).
 
-- **Gestor de paquetes:** `pnpm` (`pnpm-lock.yaml` es el lockfile activo; evitar mezclar con `npm` aunque exista un `package-lock.json` heredado).
+- **Gestor de paquetes:** `npm` (`package-lock.json` es el lockfile activo).
 - **Frontend:**
   - React `^19.3.1` (`react`, `react-dom`)
   - Vite `^8.4.0` (`@vitejs/plugin-react` `^6.3.0`)
@@ -23,10 +23,10 @@ Aplicación web SPA para la gestión de pedidos de transferencia de materiales p
 - **Linting:** ESLint `^10.15.0` con `typescript-eslint` `^8.73.0`, `eslint-plugin-react-hooks` y `eslint-plugin-react-refresh`.
 
 ### Scripts (`package.json`)
-- `pnpm dev` — levanta el servidor de desarrollo (`vite`).
-- `pnpm build` — valida tipos y compila producción (`tsc -b && vite build`).
-- `pnpm lint` — ejecuta ESLint sobre el proyecto (`eslint .`).
-- `pnpm preview` — previsualiza el build de producción (`vite preview`).
+- `npm run dev` — levanta el servidor de desarrollo (`vite`).
+- `npm run build` — valida tipos y compila producción (`tsc -b && vite build`).
+- `npm run lint` — ejecuta ESLint sobre el proyecto (`eslint .`).
+- `npm run preview` — previsualiza el build de producción (`vite preview`).
 
 ### Estructura principal
 - `src/components/` — vistas y modales (`Login`, `NuevoPedidoForm`, `PedidoCard`, `CatalogoView`, `ImportarMaterialesBar`, `UserSettingsModal`, `ConfirmModal`, `ToledoLogo`).
@@ -71,5 +71,5 @@ Aplicación web SPA para la gestión de pedidos de transferencia de materiales p
 ## 5. Reglas de Trabajo del Agente
 
 - **Alcance estricto:** Realizar cambios acotados exclusivamente a los archivos y objetivos pedidos en cada prompt. No refactorizar código fuera de alcance ni introducir dependencias innecesarias.
-- **Verificación de compilación:** Al finalizar cambios de código en tareas futuras, verificar que TypeScript y el build de Vite compilen sin errores ejecutando `pnpm build` (y `pnpm lint` cuando aplique).
+- **Verificación de compilación:** Al finalizar cambios de código en tareas futuras, verificar que TypeScript y el build de Vite compilen sin errores ejecutando `npm run build` (y `npm run lint` cuando aplique).
 - **Control de versiones y deploy:** NUNCA ejecutar `git commit`, `git push` ni comandos de deploy en Vercel; la revisión final, commits y despliegues quedan siempre a cargo del desarrollador.
